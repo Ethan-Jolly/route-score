@@ -18,11 +18,12 @@ export function Logo({ size = 32 }: { size?: number }) {
   );
 }
 
-/** "Mind the Delay" with "the" set back, so the two words that matter lead. */
+/** "CommuteScore" as one word, the score half in the mark's emerald so the
+ * two parts still read apart. */
 export function Wordmark({ className = "" }: { className?: string }) {
   return (
     <span className={`font-display font-bold tracking-[-0.02em] text-slate-900 ${className}`}>
-      Mind <span className="font-normal text-slate-400">the</span> Delay
+      Commute<span className="text-emerald-600">Score</span>
     </span>
   );
 }

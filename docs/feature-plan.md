@@ -1,6 +1,6 @@
 # Feature plan (November 2026)
 
-The next round of features for Mind the Delay, agreed 15 Nov 2026. This is the
+The next round of features for CommuteScore (called Mind the Delay until Dec 2026), agreed 15 Nov 2026. This is the
 reference for what is being built, why, and in what order. Tick items off as
 they land; add notes on anything that turned out differently.
 

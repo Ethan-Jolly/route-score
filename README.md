@@ -1,9 +1,9 @@
-# Mind the Delay
+# CommuteScore
 
 **UK train routes scored out of 100.** (The repo and code still use the
 project's original name, Route Score.)
 
-Mind the Delay turns National Rail's historical service performance data into
+CommuteScore turns National Rail's historical service performance data into
 one number per route: a 0–100 score built from a year of punctuality data,
 with a 12-month trend, a metric breakdown, and a shareable score card whose
 link preview *is* the card.
@@ -32,6 +32,11 @@ Open http://localhost:3000.
 | `HSP_EMAIL` + `HSP_PASSWORD` | Use **live** National Rail HSP data. Without them, **demo** mode (deterministic synthetic data) runs. |
 | `DATABASE_URL` (Neon Postgres) | Where everything fetched from HSP is stored. Live data needs it; without it the app stays in demo mode. |
 | `TFL_APP_KEY` | TfL Unified API key (free, from https://api-portal.tfl.gov.uk). Enables Tube legs in the connection builder and the Tube status collector. |
+| `NEXT_PUBLIC_OPERATOR_NAME` + `NEXT_PUBLIC_CONTACT_EMAIL` | Who runs the site and how to reach them, shown on `/privacy` and `/terms`. Set both before applying for AdSense. |
+| `NEXT_PUBLIC_ADSENSE_CLIENT` | AdSense publisher id (`ca-pub-…`). Turns on the ad tag, Google's consent message, `/ads.txt` and the "Privacy settings" footer link. Unset = no ads anywhere. |
+| `NEXT_PUBLIC_AD_SLOT_ROUTE`, `NEXT_PUBLIC_AD_SLOT_LEADERBOARD` | AdSense ad unit ids for the route page and leaderboard slots. A slot without an id isn't shown. |
+
+`NEXT_PUBLIC_*` values are baked in at build time, so redeploy after changing them.
 
 ## How data gets in
 
