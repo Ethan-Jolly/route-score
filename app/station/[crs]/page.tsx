@@ -20,10 +20,11 @@ const BANDS: TimeBand[] = ["am-peak", "pm-peak", "off-peak"];
 export async function generateMetadata(props: Props): Promise<Metadata> {
   const { crs } = await props.params;
   const station = stationByCrs(crs);
-  if (!station) return { title: "Station not found" };
+  if (!station) return { title: "Station not found", robots: { index: false } };
   return {
     title: `${station.name}: every route scored`,
-    description: `Scores out of 100 for every direct train route from and to ${station.name}.`,
+    description: `How reliable are trains from ${station.name}? Scores out of 100 for every direct route from and to ${station.name}, from a year of punctuality data.`,
+    alternates: { canonical: `/station/${station.crs}` },
   };
 }
 

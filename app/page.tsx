@@ -5,7 +5,10 @@ import { MyCommute } from "@/components/MyCommute";
 import { PulseBanner } from "@/components/PulseBanner";
 import { getNetworkPulse } from "@/lib/pulse";
 import { getCachedRouteScore } from "@/lib/provider";
+import type { Metadata } from "next";
 import type { RouteScoreResult, TimeBand } from "@/lib/types";
+
+export const metadata: Metadata = { alternates: { canonical: "/" } };
 
 const EXAMPLE_ROUTES: Array<{ from: string; to: string; band: TimeBand }> = [
   { from: "BTN", to: "LBG", band: "am-peak" },

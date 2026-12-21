@@ -68,8 +68,14 @@ const scored = (leg: Leg): RouteScoreResult | null =>
 
 export async function generateMetadata(props: Props): Promise<Metadata> {
   const { from, via, to } = await readParams(props);
-  if (!from || !via || !to) return { title: "Connection builder" };
-  return { title: `${from.name} → ${to.name} via ${via.name}` };
+  if (!from || !via || !to) {
+    return { title: "Connection builder", alternates: { canonical: "/connection" } };
+  }
+  // Each from/via/to combination is a URL: keep them out of the index.
+  return {
+    title: `${from.name} → ${to.name} via ${via.name}`,
+    robots: { index: false, follow: true },
+  };
 }
 
 export default async function ConnectionPage(props: Props) {

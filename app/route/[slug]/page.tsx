@@ -27,6 +27,7 @@ import {
   routeSlug,
 } from "@/lib/provider";
 import { stationByCrs } from "@/lib/stations";
+import { canonicalRoutePath } from "@/lib/urls";
 import {
   BAND_LABELS,
   formatMins,
@@ -69,19 +70,31 @@ async function resolveRoute(props: Props): Promise<
 
 export async function generateMetadata(props: Props): Promise<Metadata> {
   const r = await resolveRoute(props);
-  if (!r.ok) return { title: "Route not found" };
+  if (!r.ok) return { title: "Route not found", robots: { index: false } };
+  const canonical = canonicalRoutePath(r.from.crs, r.to.crs, r.band);
   if (r.result && r.result.noService === false) {
+    const res = r.result;
     return {
-      title: `${r.from.name} → ${r.to.name} (${BAND_LABELS[r.band]}) scores ${r.result.score}/100`,
-      description: r.result.verdict,
+      title: `${r.from.name} → ${r.to.name} (${BAND_LABELS[r.band]}) scores ${res.score}/100`,
+      description:
+        `${res.verdict}. ${Math.round(res.onTimePct)}% of ${BAND_LABELS[r.band]} trains from ` +
+        `${r.from.name} to ${r.to.name} arrive within 5 minutes, based on ` +
+        `${res.totalTrains.toLocaleString("en-GB")} trains. See which train to catch and what delays cost you.`,
       alternates: {
+        canonical,
         types: {
           "application/rss+xml": `/feeds/${routeSlug(r.from.crs, r.to.crs, r.band)}/rss.xml`,
         },
       },
     };
   }
-  return { title: `${r.from.name} → ${r.to.name} (${BAND_LABELS[r.band]})` };
+  // Not stored yet (a loading screen) or no direct trains: nothing worth
+  // indexing, but let crawlers follow its links.
+  return {
+    title: `${r.from.name} → ${r.to.name} (${BAND_LABELS[r.band]})`,
+    alternates: { canonical },
+    robots: { index: false, follow: true },
+  };
 }
 
 const BANDS: TimeBand[] = ["am-peak", "pm-peak", "off-peak"];

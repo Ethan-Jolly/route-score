@@ -8,6 +8,7 @@ import { NoServiceCard } from "@/components/NoServiceCard";
 import { RouteWarming } from "@/components/RouteWarming";
 import { getCachedRouteScore, parseRouteSlug } from "@/lib/provider";
 import { stationByCrs } from "@/lib/stations";
+import { canonicalRoutePath } from "@/lib/urls";
 import { BAND_LABELS } from "@/lib/score";
 import { SITE_NAME, STRAPLINE } from "@/lib/site";
 import type { Station, TimeBand } from "@/lib/types";
@@ -41,13 +42,20 @@ async function resolveRoute(props: Props): Promise<
 
 export async function generateMetadata(props: Props): Promise<Metadata> {
   const r = await resolveRoute(props);
-  if (!r.ok) return { title: "Route not found" };
+  if (!r.ok) return { title: "Route not found", robots: { index: false } };
+  // The card is for sharing; search should send people to the full route page.
+  const canonical = canonicalRoutePath(r.from.crs, r.to.crs, r.band);
   if (!r.result || r.result.noService) {
-    return { title: `${r.from.name} → ${r.to.name}` };
+    return {
+      title: `${r.from.name} → ${r.to.name}`,
+      alternates: { canonical },
+      robots: { index: false, follow: true },
+    };
   }
   const title = `${r.from.name} → ${r.to.name}: ${r.result.score}/100`;
   return {
     title,
+    alternates: { canonical },
     description: `${BAND_LABELS[r.band]} · ${r.result.verdict}`,
     openGraph: { title, description: r.result.verdict },
     twitter: {

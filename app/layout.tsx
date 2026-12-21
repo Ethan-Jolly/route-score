@@ -6,7 +6,7 @@ import { Inter, Inter_Tight } from "next/font/google";
 import { Logo, Wordmark } from "@/components/Logo";
 import { SearchLink } from "@/components/SearchLink";
 import { PrivacySettingsLink } from "@/components/PrivacySettingsLink";
-import { SITE_NAME, STRAPLINE } from "@/lib/site";
+import { SITE_NAME, SITE_URL, STRAPLINE } from "@/lib/site";
 import { ADSENSE_CLIENT } from "@/lib/ads";
 import "./globals.css";
 
@@ -20,12 +20,7 @@ const interTight = Inter_Tight({
 });
 
 export const metadata: Metadata = {
-  metadataBase: new URL(
-    process.env.NEXT_PUBLIC_SITE_URL ??
-      (process.env.VERCEL_URL
-        ? `https://${process.env.VERCEL_URL}`
-        : "http://localhost:3000")
-  ),
+  metadataBase: new URL(SITE_URL),
   title: {
     default: `${SITE_NAME}: ${STRAPLINE}`,
     template: `%s · ${SITE_NAME}`,
@@ -77,6 +72,12 @@ export default function RootLayout({
               >
                 Leaderboard
               </Link>
+              <Link
+                href="/reports"
+                className="hidden lg:block hover:text-emerald-600 transition-colors"
+              >
+                Reports
+              </Link>
             </nav>
           </div>
         </header>
@@ -91,6 +92,9 @@ export default function RootLayout({
             Network Rail, TfL or any train operator.
           </p>
           <nav className="mt-3 flex flex-wrap items-center justify-center gap-x-4 gap-y-1">
+            <Link href="/reports" className="hover:text-slate-600 transition-colors">
+              Monthly reports
+            </Link>
             <Link href="/privacy" className="hover:text-slate-600 transition-colors">
               Privacy
             </Link>

@@ -4,11 +4,23 @@ import type { Metadata } from "next";
 import { getLeaderboard, type Board, type LeaderboardEntry } from "@/lib/leaderboard";
 import { TIER_COLORS, tierFor } from "@/lib/score";
 
-export const metadata: Metadata = {
-  title: "Leaderboard: the best and worst UK rail routes",
-  description:
-    "The ten best and ten worst UK rail routes, ranked on a year of peak-time punctuality data. See the whole country or just London.",
-};
+export async function generateMetadata(props: Props): Promise<Metadata> {
+  const { scope } = await props.searchParams;
+  if (scope === "london") {
+    return {
+      title: "Leaderboard: London's best and worst commutes",
+      description:
+        "The ten most and least reliable London commuter routes, ranked on a year of peak-time punctuality data.",
+      alternates: { canonical: "/leaderboard?scope=london" },
+    };
+  }
+  return {
+    title: "Leaderboard: the best and worst UK rail routes",
+    description:
+      "The ten best and ten worst UK rail routes, ranked on a year of peak-time punctuality data. See the whole country or just London.",
+    alternates: { canonical: "/leaderboard" },
+  };
+}
 
 // Data only changes when the scheduled ingest runs (daily), so an hourly
 // rebuild is plenty and keeps the page fast.
@@ -37,7 +49,12 @@ export default async function LeaderboardPage(props: Props) {
         </h1>
         <p className="mt-2 max-w-2xl text-sm text-slate-500">
           The ten best and ten worst routes we&apos;ve scored, on a year of
-          peak-time trains. Tap a route to see the detail.
+          peak-time trains. Tap a route to see the detail, or see how each
+          month went in the{" "}
+          <Link href="/reports" className="font-medium text-emerald-700 hover:underline">
+            monthly reports
+          </Link>
+          .
         </p>
       </section>
 
