@@ -779,28 +779,45 @@ export async function getPopularRoutes(limit = 50): Promise<PopularRoute[]> {
 
 // ---- TfL ----------------------------------------------------------------------
 
-/** One poll of every line's status, added to the counts for its London hour. */
-export async function addLineSamples(
-  day: string,
-  hour: number,
-  samples: { line: string; category: "good" | "minor" | "severe" | "closed" }[]
-): Promise<void> {
-  if (samples.length === 0) return;
+/** Status counts for one line in one London hour, from one or more polls. */
+export interface LineHourCounts {
+  line: string;
+  /** YYYY-MM-DD, London. */
+  day: string;
+  hour: number;
+  samples: number;
+  good: number;
+  minor: number;
+  severe: number;
+  closed: number;
+}
+
+/**
+ * Add polled counts to the stored ones for each line and London hour. The
+ * collector batches many polls into one call, so the database is woken only
+ * when it flushes rather than every poll (an always-awake compute is what
+ * runs up Neon's bill).
+ */
+export async function addLineCounts(rows: LineHourCounts[]): Promise<void> {
+  if (rows.length === 0) return;
   const sql = db();
-  const is = (c: string) => samples.map((s) => (s.category === c ? 1 : 0));
+  const col = <K extends keyof LineHourCounts>(k: K) => rows.map((r) => r[k]);
   await withRetry(
     () => sql`
       INSERT INTO tfl_line_hours (line, day, hour, samples, good, minor, severe, closed)
-      SELECT t.line, ${day}::date, ${hour}, 1, t.good, t.minor, t.severe, t.closed
+      SELECT t.line, t.day, t.hour, t.samples, t.good, t.minor, t.severe, t.closed
       FROM unnest(
-        ${samples.map((s) => s.line)}::text[],
-        ${is("good")}::int[],
-        ${is("minor")}::int[],
-        ${is("severe")}::int[],
-        ${is("closed")}::int[]
-      ) AS t(line, good, minor, severe, closed)
+        ${col("line")}::text[],
+        ${col("day")}::date[],
+        ${col("hour")}::int[],
+        ${col("samples")}::int[],
+        ${col("good")}::int[],
+        ${col("minor")}::int[],
+        ${col("severe")}::int[],
+        ${col("closed")}::int[]
+      ) AS t(line, day, hour, samples, good, minor, severe, closed)
       ON CONFLICT (line, day, hour) DO UPDATE SET
-        samples = tfl_line_hours.samples + 1,
+        samples = tfl_line_hours.samples + EXCLUDED.samples,
         good = tfl_line_hours.good + EXCLUDED.good,
         minor = tfl_line_hours.minor + EXCLUDED.minor,
         severe = tfl_line_hours.severe + EXCLUDED.severe,

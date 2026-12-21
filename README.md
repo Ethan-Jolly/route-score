@@ -180,6 +180,7 @@ with the Tube a short walk away.
 ```bash
 npm run tfl-status                      # poll for 55 minutes, reads .env.local
 npm run tfl-status -- --once            # one poll
+npm run tfl-status -- --flush=10        # write to Postgres every 10 minutes (default 30)
 npm run build:tube-stations             # rebuild lib/data/tube-stations.json
 ```
 
@@ -190,6 +191,11 @@ as a fallback if the chain breaks. Hourly scheduled runs were tried first, but
 GitHub only started 3–5 of them a day. It needs the `TFL_APP_KEY` and
 `DATABASE_URL` repository secrets. A run that starts late or is skipped just
 leaves fewer samples for those hours.
+
+Polls are counted in memory and written to Postgres in one batch every 30
+minutes (`--flush=<minutes>`) and when the run ends. Writing after every poll
+kept the Neon compute awake 24 hours a day, which used up the free plan's
+compute in December 2026; between batches it can now scale to zero.
 
 `lib/data/tube-stations.json` holds every Tube station and the mainline
 stations within 400 m of one, matched to CRS codes by name. Rebuild it when
