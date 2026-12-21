@@ -57,10 +57,18 @@ export interface HourRow extends HourCounts {
   final: boolean;
 }
 
-// Run schema creation at most once per process.
+// Run schema creation at most once per process — but only remember success.
+// A failure (Neon over quota, a network blip) is forgotten so the next call
+// tries again; otherwise a long-lived server instance would keep failing every
+// request after the database came back (as it did after the Dec 2026 outage).
 let _schemaReady: Promise<void> | null = null;
 export function ensureSchema(): Promise<void> {
-  if (!_schemaReady) _schemaReady = createSchema();
+  if (!_schemaReady) {
+    _schemaReady = createSchema().catch((e) => {
+      _schemaReady = null;
+      throw e;
+    });
+  }
   return _schemaReady;
 }
 
