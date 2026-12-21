@@ -53,9 +53,11 @@ const scored = (side: Side | null): RouteScoreResult | null =>
 export async function generateMetadata(props: Props): Promise<Metadata> {
   const { a, b } = await props.searchParams;
   const [sa, sb] = await Promise.all([loadSide(a), loadSide(b)]);
-  if (!sa) return { title: "Compare routes" };
+  // Every pair of routes is a URL; none should compete with the route pages.
+  const robots = { index: false, follow: true };
+  if (!sa) return { title: "Compare routes", robots };
   const name = (s: Side) => `${s.from.name} → ${s.to.name}`;
-  return { title: sb ? `${name(sa)} vs ${name(sb)}` : `Compare ${name(sa)}` };
+  return { title: sb ? `${name(sa)} vs ${name(sb)}` : `Compare ${name(sa)}`, robots };
 }
 
 export default async function ComparePage(props: Props) {

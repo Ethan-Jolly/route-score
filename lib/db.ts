@@ -905,3 +905,42 @@ export async function putTflJourney(key: string, data: unknown): Promise<void> {
     `
   );
 }
+
+// ---- Sitemap -------------------------------------------------------------------
+
+/** One route and the bands it has trains in, for the sitemap. */
+export interface SitemapRoute {
+  from: string;
+  to: string;
+  amPeak: boolean;
+  pmPeak: boolean;
+  offPeak: boolean;
+}
+
+/**
+ * Every route with trains stored in the given periods, and which bands have
+ * them. Only these go in the sitemap: a crawler sent to a route with nothing
+ * stored would just see a loading screen.
+ */
+export async function getSitemapRoutes(periods: string[]): Promise<SitemapRoute[]> {
+  const sql = db();
+  const rows = (await withRetry(
+    () => sql`
+      SELECT from_crs, to_crs,
+             BOOL_OR(trains > 0 AND hour BETWEEN 6 AND 8)   AS am,
+             BOOL_OR(trains > 0 AND hour BETWEEN 16 AND 18) AS pm,
+             BOOL_OR(trains > 0 AND hour BETWEEN 9 AND 15)  AS off
+      FROM hourly_metrics
+      WHERE period = ANY(${periods})
+      GROUP BY from_crs, to_crs
+      HAVING SUM(trains) > 0
+    `
+  )) as { from_crs: string; to_crs: string; am: boolean; pm: boolean; off: boolean }[];
+  return rows.map((r) => ({
+    from: r.from_crs,
+    to: r.to_crs,
+    amPeak: r.am,
+    pmPeak: r.pm,
+    offPeak: r.off,
+  }));
+}

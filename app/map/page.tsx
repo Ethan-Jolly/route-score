@@ -9,6 +9,7 @@ export const metadata: Metadata = {
   title: "Where should I live? The commuter map",
   description:
     "Every town with a direct train into London or a major city, coloured by how reliable the commute is and how long it really takes.",
+  alternates: { canonical: "/map" },
 };
 
 export const revalidate = 3600;

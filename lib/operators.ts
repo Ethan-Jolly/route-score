@@ -60,14 +60,14 @@ export interface OperatorCard {
 
 /** Same bar as the leaderboard: enough months and enough trains. */
 const MIN_MONTHS = 6;
-const MIN_TRAINS_PER_WEEKDAY = 2;
+export const MIN_TRAINS_PER_WEEKDAY = 2;
 /** Operators need this many routes to get a card. */
-const MIN_ROUTES = 3;
+export const MIN_ROUTES = 3;
 
 export const operatorSlug = (name: string) =>
   name.toLowerCase().replace(/&/g, "and").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 
-interface RouteMonth {
+export interface RouteMonth {
   route: string;
   period: string;
   trains: number;
@@ -78,7 +78,7 @@ interface RouteMonth {
   fine: FineCounts | null;
 }
 
-interface RouteData {
+export interface RouteData {
   route: string;
   primary: string;
   shared: boolean;
@@ -138,7 +138,7 @@ async function loadRoutes(): Promise<RouteData[]> {
 }
 
 /** Score a pile of route-months as one route. */
-function pooled(months: RouteMonth[]) {
+export function pooled(months: RouteMonth[]) {
   const sum = (f: (m: RouteMonth) => number) => months.reduce((s, m) => s + f(m), 0);
   const trains = sum((m) => m.trains);
   const fine = months.every((m) => m.fine)
@@ -156,7 +156,7 @@ function pooled(months: RouteMonth[]) {
 
 /** For pooling several routes: frequency is about each route's own trains,
  * so the gap is averaged over routes rather than worked out from the pile. */
-function pooledOperator(routes: RouteData[]) {
+export function pooledOperator(routes: RouteData[]) {
   const all = routes.flatMap((r) => r.months);
   const p = pooled(all);
   const gap =

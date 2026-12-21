@@ -14,9 +14,10 @@ interface Props {
 
 export async function generateMetadata(props: Props): Promise<Metadata> {
   const card = await getOperatorCard((await props.params).slug);
-  if (!card) return { title: "Operator not found" };
+  if (!card) return { title: "Operator not found", robots: { index: false } };
   return {
     title: `${card.name} scores ${card.score}/100`,
+    alternates: { canonical: `/operator/${card.slug}` },
     description: `${card.name}'s report card: ${Math.round(card.onTimePct)}% of peak trains on time across ${card.routes.length} routes, ranked ${card.rank} of ${card.of} operators.`,
   };
 }

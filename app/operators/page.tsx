@@ -8,6 +8,7 @@ export const metadata: Metadata = {
   title: "Train operators ranked",
   description:
     "Every UK train operator scored out of 100 on a year of peak-time punctuality across the routes it runs.",
+  alternates: { canonical: "/operators" },
 };
 
 export const revalidate = 3600;
