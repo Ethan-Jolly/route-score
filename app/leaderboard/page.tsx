@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { AdSlot } from "@/components/AdSlot";
 import type { Metadata } from "next";
 import { getLeaderboard, type Board, type LeaderboardEntry } from "@/lib/leaderboard";
 import { TIER_COLORS, tierFor } from "@/lib/score";
@@ -83,6 +84,8 @@ export default async function LeaderboardPage(props: Props) {
           on the same hours.
         </p>
       )}
+
+      <AdSlot placement="leaderboard" variant={scope} />
     </div>
   );
 }

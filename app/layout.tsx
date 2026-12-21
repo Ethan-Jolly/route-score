@@ -1,10 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import Script from "next/script";
 import { Analytics } from "@vercel/analytics/next";
 import { Inter, Inter_Tight } from "next/font/google";
 import { Logo, Wordmark } from "@/components/Logo";
 import { SearchLink } from "@/components/SearchLink";
+import { PrivacySettingsLink } from "@/components/PrivacySettingsLink";
 import { SITE_NAME, STRAPLINE } from "@/lib/site";
+import { ADSENSE_CLIENT } from "@/lib/ads";
 import "./globals.css";
 
 // Self-hosted at build time by next/font: no request to Google from visitors.
@@ -83,8 +86,32 @@ export default function RootLayout({
             Scores come from National Rail&apos;s historical performance data.
             Tube journeys are Powered by TfL Open Data.
           </p>
+          <p className="mt-1">
+            {SITE_NAME} is independent and not affiliated with National Rail,
+            Network Rail, TfL or any train operator.
+          </p>
+          <nav className="mt-3 flex flex-wrap items-center justify-center gap-x-4 gap-y-1">
+            <Link href="/privacy" className="hover:text-slate-600 transition-colors">
+              Privacy
+            </Link>
+            <Link href="/terms" className="hover:text-slate-600 transition-colors">
+              Terms
+            </Link>
+            <PrivacySettingsLink className="hover:text-slate-600 transition-colors" />
+          </nav>
         </footer>
         <Analytics />
+        {/* AdSense, and with it Google's consent message for UK/EEA visitors
+            (see lib/ads.ts). Not rendered at all while ads are off. */}
+        {ADSENSE_CLIENT && (
+          <Script
+            id="adsense"
+            async
+            strategy="afterInteractive"
+            crossOrigin="anonymous"
+            src={`https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${ADSENSE_CLIENT}`}
+          />
+        )}
       </body>
     </html>
   );

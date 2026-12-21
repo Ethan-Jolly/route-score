@@ -1,9 +1,9 @@
-# Mind the Delay
+# CommuteScore
 
 **UK train routes scored out of 100.** (The repo and code still use the
 project's original name, Route Score.)
 
-Mind the Delay turns National Rail's historical service performance data into
+CommuteScore turns National Rail's historical service performance data into
 one number per route: a 0–100 score built from a year of punctuality data,
 with a 12-month trend, a metric breakdown, and a shareable score card whose
 link preview *is* the card.
@@ -32,6 +32,11 @@ Open http://localhost:3000.
 | `HSP_EMAIL` + `HSP_PASSWORD` | Use **live** National Rail HSP data. Without them, **demo** mode (deterministic synthetic data) runs. |
 | `DATABASE_URL` (Neon Postgres) | Where everything fetched from HSP is stored. Live data needs it; without it the app stays in demo mode. |
 | `TFL_APP_KEY` | TfL Unified API key (free, from https://api-portal.tfl.gov.uk). Enables Tube legs in the connection builder and the Tube status collector. |
+| `NEXT_PUBLIC_OPERATOR_NAME` + `NEXT_PUBLIC_CONTACT_EMAIL` | Who runs the site and how to reach them, shown on `/privacy` and `/terms`. Set both before applying for AdSense. |
+| `NEXT_PUBLIC_ADSENSE_CLIENT` | AdSense publisher id (`ca-pub-…`). Turns on the ad tag, Google's consent message, `/ads.txt` and the "Privacy settings" footer link. Unset = no ads anywhere. |
+| `NEXT_PUBLIC_AD_SLOT_ROUTE`, `NEXT_PUBLIC_AD_SLOT_LEADERBOARD` | AdSense ad unit ids for the route page and leaderboard slots. A slot without an id isn't shown. |
+
+`NEXT_PUBLIC_*` values are baked in at build time, so redeploy after changing them.
 
 ## How data gets in
 
@@ -175,6 +180,7 @@ with the Tube a short walk away.
 ```bash
 npm run tfl-status                      # poll for 55 minutes, reads .env.local
 npm run tfl-status -- --once            # one poll
+npm run tfl-status -- --flush=10        # write to Postgres every 10 minutes (default 30)
 npm run build:tube-stations             # rebuild lib/data/tube-stations.json
 ```
 
@@ -185,6 +191,11 @@ as a fallback if the chain breaks. Hourly scheduled runs were tried first, but
 GitHub only started 3–5 of them a day. It needs the `TFL_APP_KEY` and
 `DATABASE_URL` repository secrets. A run that starts late or is skipped just
 leaves fewer samples for those hours.
+
+Polls are counted in memory and written to Postgres in one batch every 30
+minutes (`--flush=<minutes>`) and when the run ends. Writing after every poll
+kept the Neon compute awake 24 hours a day, which used up the free plan's
+compute in December 2026; between batches it can now scale to zero.
 
 `lib/data/tube-stations.json` holds every Tube station and the mainline
 stations within 400 m of one, matched to CRS codes by name. Rebuild it when

@@ -17,6 +17,7 @@ import { operatorSlug } from "@/lib/operators";
 import { MonthNotes } from "@/components/MonthNotes";
 import { FollowLinks } from "@/components/FollowLinks";
 import { PulseBanner } from "@/components/PulseBanner";
+import { AdSlot } from "@/components/AdSlot";
 import { getRoutePulse } from "@/lib/pulse";
 import { getNetworkContext, monthNotes } from "@/lib/context";
 import {
@@ -403,6 +404,10 @@ export default async function RoutePage(props: Props) {
           over30Pct={Math.max(0, 100 - result.reliabilityPct)}
         />
       </section>
+
+      {/* Below the score, breakdown and trend: never between a reader and the
+          answer they came for. */}
+      <AdSlot placement="route" variant={result.band} />
 
       {/* Route context */}
       <section className="rise-in-delay-3 mt-6 grid gap-3 sm:grid-cols-3">
