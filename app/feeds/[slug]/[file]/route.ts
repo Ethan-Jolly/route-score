@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { getCachedRouteScore, parseRouteSlug } from "@/lib/provider";
 import { ics, rss } from "@/lib/feeds";
+import { routePath } from "@/lib/urls";
 
 /**
  * GET /feeds/BTN-LBG-am-peak/rss.xml   — RSS, one item per finished month
@@ -24,7 +25,7 @@ export async function GET(
   }
 
   const origin = req.nextUrl.origin;
-  const pageUrl = `${origin}/route/${result.from.crs}-${result.to.crs}?band=${result.band}`;
+  const pageUrl = `${origin}${routePath(result.from.crs, result.to.crs, result.band)}`;
   // Months only change when the ingest lands; half a day is plenty.
   const cache = "public, s-maxage=43200, stale-while-revalidate=86400";
   if (file === "rss.xml") {

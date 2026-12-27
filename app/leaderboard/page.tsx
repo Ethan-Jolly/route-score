@@ -3,19 +3,20 @@ import { AdSlot } from "@/components/AdSlot";
 import type { Metadata } from "next";
 import { getLeaderboard, type Board, type LeaderboardEntry } from "@/lib/leaderboard";
 import { TIER_COLORS, tierFor } from "@/lib/score";
+import { routePath } from "@/lib/urls";
 
 export async function generateMetadata(props: Props): Promise<Metadata> {
   const { scope } = await props.searchParams;
   if (scope === "london") {
     return {
-      title: "Leaderboard: London's best and worst commutes",
+      title: "London's worst train commutes, ranked (and the best)",
       description:
-        "The ten most and least reliable London commuter routes, ranked on a year of peak-time punctuality data.",
+        "The ten least and most reliable London commuter train routes, ranked on a year of peak-time punctuality data: delays, cancellations and how often trains run.",
       alternates: { canonical: "/leaderboard?scope=london" },
     };
   }
   return {
-    title: "Leaderboard: the best and worst UK rail routes",
+    title: "The UK's worst train routes, ranked (and the best)",
     description:
       "The ten best and ten worst UK rail routes, ranked on a year of peak-time punctuality data. See the whole country or just London.",
     alternates: { canonical: "/leaderboard" },
@@ -45,7 +46,9 @@ export default async function LeaderboardPage(props: Props) {
     <div className="mx-auto max-w-5xl px-4 pb-12">
       <section className="pt-8 pb-5">
         <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
-          Leaderboard
+          {scope === "london"
+            ? "London's best and worst train commutes"
+            : "The UK's best and worst train routes"}
         </h1>
         <p className="mt-2 max-w-2xl text-sm text-slate-500">
           The ten best and ten worst routes we&apos;ve scored, on a year of
@@ -119,7 +122,7 @@ function ScopeTab({
   const isActive = scope === active;
   return (
     <Link
-      href={`/leaderboard?scope=${scope}`}
+      href={scope === "london" ? "/leaderboard?scope=london" : "/leaderboard"}
       scroll={false}
       className={
         "rounded-md px-4 py-1.5 font-medium transition-colors " +
@@ -164,7 +167,7 @@ function LeaderboardRow({ rank, entry }: { rank: number; entry: LeaderboardEntry
   return (
     <li>
       <Link
-        href={`/route/${entry.from.crs}-${entry.to.crs}?band=am-peak`}
+        href={routePath(entry.from.crs, entry.to.crs, "am-peak")}
         prefetch={false}
         className="group flex items-center gap-3 rounded-xl border border-slate-200 bg-white p-3 shadow-sm hover:shadow-md hover:border-slate-300 transition-all"
       >

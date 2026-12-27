@@ -915,6 +915,8 @@ export interface SitemapRoute {
   amPeak: boolean;
   pmPeak: boolean;
   offPeak: boolean;
+  /** Trains across the periods, for picking the busiest routes. */
+  trains: number;
 }
 
 /**
@@ -929,18 +931,66 @@ export async function getSitemapRoutes(periods: string[]): Promise<SitemapRoute[
       SELECT from_crs, to_crs,
              BOOL_OR(trains > 0 AND hour BETWEEN 6 AND 8)   AS am,
              BOOL_OR(trains > 0 AND hour BETWEEN 16 AND 18) AS pm,
-             BOOL_OR(trains > 0 AND hour BETWEEN 9 AND 15)  AS off
+             BOOL_OR(trains > 0 AND hour BETWEEN 9 AND 15)  AS off,
+             SUM(trains)::int AS trains
       FROM hourly_metrics
       WHERE period = ANY(${periods})
       GROUP BY from_crs, to_crs
       HAVING SUM(trains) > 0
+      ORDER BY SUM(trains) DESC, from_crs, to_crs
     `
-  )) as { from_crs: string; to_crs: string; am: boolean; pm: boolean; off: boolean }[];
+  )) as {
+    from_crs: string;
+    to_crs: string;
+    am: boolean;
+    pm: boolean;
+    off: boolean;
+    trains: number;
+  }[];
   return rows.map((r) => ({
     from: r.from_crs,
     to: r.to_crs,
     amPeak: r.am,
     pmPeak: r.pm,
     offPeak: r.off,
+    trains: Number(r.trains),
+  }));
+}
+
+// ---- Related routes -------------------------------------------------------------
+
+/** One route's totals over some periods and hours. */
+export interface RouteCounts {
+  from: string;
+  to: string;
+  trains: number;
+  within5: number;
+}
+
+/** The busiest stored routes out of a station in the given hours. Summed in
+ * the database, so a big terminal costs a handful of rows, not thousands. */
+export async function getBusiestDepartures(
+  crs: string,
+  periods: string[],
+  hours: number[],
+  limit: number
+): Promise<RouteCounts[]> {
+  const sql = db();
+  const rows = (await withRetry(
+    () => sql`
+      SELECT from_crs, to_crs, SUM(trains)::int AS trains, SUM(within5)::int AS within5
+      FROM hourly_metrics
+      WHERE from_crs = ${crs} AND period = ANY(${periods}) AND hour = ANY(${hours})
+      GROUP BY from_crs, to_crs
+      HAVING SUM(trains) > 0
+      ORDER BY SUM(trains) DESC, to_crs
+      LIMIT ${limit}
+    `
+  )) as { from_crs: string; to_crs: string; trains: number; within5: number }[];
+  return rows.map((r) => ({
+    from: r.from_crs,
+    to: r.to_crs,
+    trains: Number(r.trains),
+    within5: Number(r.within5),
   }));
 }

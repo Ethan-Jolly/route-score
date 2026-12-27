@@ -41,6 +41,7 @@ import {
 } from "./score";
 import { currentMonth, periodRange, weekdaysBetween } from "./periods";
 import { CURATED_ROUTES } from "./routes";
+import { BANDS } from "./urls";
 import { stationByCrs } from "./stations";
 import type {
   MonthlyMetrics,
@@ -392,6 +393,44 @@ export async function getCachedRouteScore(
     // (the caller shows the warming UI, which self-heals when the DB recovers).
     return null;
   }
+}
+
+/**
+ * Every band of a route from one DB read, for pages that compare them. Never
+ * calls HSP; a band that isn't stored (or a DB failure) is null, as in
+ * getCachedRouteScore.
+ */
+export async function getRouteBands(
+  fromCrs: string,
+  toCrs: string
+): Promise<Record<TimeBand, Outcome>> {
+  const out: Record<TimeBand, Outcome> = { "am-peak": null, "pm-peak": null, "off-peak": null };
+  const stations = resolveStations(fromCrs, toCrs);
+  if (!stations) return out;
+  const { from, to } = stations;
+
+  if (!hspConfigured()) {
+    for (const b of BANDS) out[b] = assemble(from, to, b, demoCache(from.crs, to.crs, b));
+    return out;
+  }
+  if (!dbConfigured()) return out;
+
+  try {
+    await ensureSchema();
+    const [rows, fine] = await Promise.all([
+      getHourRows(from.crs, to.crs, scoreWindow().periods),
+      fineDelayEnabled(),
+    ]);
+    for (const b of BANDS) out[b] = assembleState(from, to, b, buildState(rows, b, fine));
+  } catch {
+    // Same as getCachedRouteScore: show as not stored rather than a 500.
+  }
+  return out;
+}
+
+/** The bands of a route that have a score to show. */
+export function bandsWithTrains(bands: Record<TimeBand, Outcome>): TimeBand[] {
+  return BANDS.filter((b) => bands[b]?.noService === false);
 }
 
 /** Every stored route out of and into one station, best score first. */

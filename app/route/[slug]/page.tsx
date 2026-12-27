@@ -1,3 +1,4 @@
+import { cache } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { after } from "next/server";
@@ -21,13 +22,16 @@ import { AdSlot } from "@/components/AdSlot";
 import { getRoutePulse } from "@/lib/pulse";
 import { getNetworkContext, monthNotes } from "@/lib/context";
 import {
-  getCachedRouteScore,
+  bandsWithTrains,
+  getRouteBands,
   parseRouteSlug,
   recordRouteView,
   routeSlug,
 } from "@/lib/provider";
 import { stationByCrs } from "@/lib/stations";
-import { canonicalRoutePath } from "@/lib/urls";
+import { BANDS, canonicalRoutePath, routePath } from "@/lib/urls";
+import { RouteReliability } from "@/components/RouteReliability";
+import { RelatedRoutes } from "@/components/RelatedRoutes";
 import {
   BAND_LABELS,
   formatMins,
@@ -42,6 +46,11 @@ interface Props {
   searchParams: Promise<{ band?: string }>;
 }
 
+/** One DB read per request, shared by the metadata and the page. */
+const routeBands = cache(getRouteBands);
+
+type Bands = Awaited<ReturnType<typeof getRouteBands>>;
+
 /** Resolves the URL to valid stations + a cached result. `result` is null when
  * the route is valid but not yet cached (→ client warming). */
 async function resolveRoute(props: Props): Promise<
@@ -51,7 +60,8 @@ async function resolveRoute(props: Props): Promise<
       from: Station;
       to: Station;
       band: TimeBand;
-      result: Awaited<ReturnType<typeof getCachedRouteScore>>;
+      bands: Bands;
+      result: Bands[TimeBand];
     }
 > {
   const { slug } = await props.params;
@@ -64,24 +74,24 @@ async function resolveRoute(props: Props): Promise<
   const from = stationByCrs(parsed.from);
   const to = stationByCrs(parsed.to);
   if (!from || !to || from.crs === to.crs) return { ok: false };
-  const result = await getCachedRouteScore(parsed.from, parsed.to, parsed.band);
-  return { ok: true, from, to, band: parsed.band, result };
+  const bands = await routeBands(from.crs, to.crs);
+  return { ok: true, from, to, band: parsed.band, bands, result: bands[parsed.band] };
 }
 
 export async function generateMetadata(props: Props): Promise<Metadata> {
   const r = await resolveRoute(props);
   if (!r.ok) return { title: "Route not found", robots: { index: false } };
-  const canonical = canonicalRoutePath(r.from.crs, r.to.crs, r.band);
   if (r.result && r.result.noService === false) {
     const res = r.result;
+    const onTime = Math.round(res.onTimePct);
     return {
-      title: `${r.from.name} → ${r.to.name} (${BAND_LABELS[r.band]}) scores ${res.score}/100`,
+      title: `${r.from.name} to ${r.to.name} trains: ${onTime}% on time (${BAND_LABELS[r.band]})`,
       description:
-        `${res.verdict}. ${Math.round(res.onTimePct)}% of ${BAND_LABELS[r.band]} trains from ` +
-        `${r.from.name} to ${r.to.name} arrive within 5 minutes, based on ` +
-        `${res.totalTrains.toLocaleString("en-GB")} trains. See which train to catch and what delays cost you.`,
+        `How reliable is the ${r.from.name} to ${r.to.name} train? It scores ${res.score}/100: ` +
+        `${onTime}% of ${BAND_LABELS[r.band]} trains arrive within 5 minutes, based on ` +
+        `${res.totalTrains.toLocaleString("en-GB")} trains. See the best train to catch, delays and Delay Repay.`,
       alternates: {
-        canonical,
+        canonical: canonicalRoutePath(r.from.crs, r.to.crs, bandsWithTrains(r.bands)),
         types: {
           "application/rss+xml": `/feeds/${routeSlug(r.from.crs, r.to.crs, r.band)}/rss.xml`,
         },
@@ -91,24 +101,15 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
   // Not stored yet (a loading screen) or no direct trains: nothing worth
   // indexing, but let crawlers follow its links.
   return {
-    title: `${r.from.name} → ${r.to.name} (${BAND_LABELS[r.band]})`,
-    alternates: { canonical },
+    title: `${r.from.name} to ${r.to.name} trains (${BAND_LABELS[r.band]})`,
     robots: { index: false, follow: true },
   };
 }
 
-const BANDS: TimeBand[] = ["am-peak", "pm-peak", "off-peak"];
-
 /** When the requested band isn't stored yet, another band of the same route
  * often is — show that straight away rather than a loading screen. */
-async function storedFallback(
-  from: string,
-  to: string,
-  requested: TimeBand
-): Promise<RouteScoreResult | null> {
-  const others = await Promise.all(
-    BANDS.filter((b) => b !== requested).map((b) => getCachedRouteScore(from, to, b))
-  );
+function storedFallback(bands: Bands, requested: TimeBand): RouteScoreResult | null {
+  const others = BANDS.filter((b) => b !== requested).map((b) => bands[b]);
   const usable = others.filter(
     (r): r is RouteScoreResult => r !== null && r.noService === false
   );
@@ -121,7 +122,7 @@ export default async function RoutePage(props: Props) {
   if (!r.ok) notFound();
   const { from, to, band } = r;
   after(() => recordRouteView(from.crs, to.crs, band));
-  const fallback = r.result ? null : await storedFallback(r.from.crs, r.to.crs, r.band);
+  const fallback = r.result ? null : storedFallback(r.bands, r.band);
   if (!r.result && !fallback) {
     return <RouteWarming from={r.from} to={r.to} band={r.band} />;
   }
@@ -166,20 +167,21 @@ export default async function RoutePage(props: Props) {
             >
               {result.from.name}
             </Link>{" "}
-            <span className="text-slate-300 font-normal">→</span>{" "}
+            to{" "}
             <Link
               href={`/station/${result.to.crs}?band=${result.band}&dir=to`}
               className="hover:text-emerald-700 transition-colors"
               title={`Every route to ${result.to.name}`}
             >
               {result.to.name}
-            </Link>
+            </Link>{" "}
+            trains
           </h1>
           <div className="mt-2 flex flex-wrap items-center gap-2">
             {BANDS.map((b) => (
               <Link
                 key={b}
-                href={`/route/${result.from.crs}-${result.to.crs}?band=${b}`}
+                href={routePath(result.from.crs, result.to.crs, b)}
                 className={`rounded-full px-3 py-1 text-xs font-semibold transition-colors ${
                   b === result.band
                     ? "bg-slate-900 text-white"
@@ -353,6 +355,15 @@ export default async function RoutePage(props: Props) {
         </section>
       )}
 
+      <RouteReliability
+        from={result.from}
+        to={result.to}
+        shown={result}
+        results={BANDS.map((b) => r.bands[b]).filter(
+          (o): o is RouteScoreResult => o?.noService === false
+        )}
+      />
+
       {/* Metric breakdown */}
       <section className="rise-in-delay-2 mt-6">
         <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-400 mb-3">
@@ -409,7 +420,7 @@ export default async function RoutePage(props: Props) {
       {/* What delays cost */}
       <section className="rise-in-delay-3 mt-6">
         <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-400 mb-3">
-          What delays cost you
+          Delays and Delay Repay on this route
         </h2>
         <DelayCost
           delayPerJourneyMins={delayPerJourney}
@@ -460,6 +471,8 @@ export default async function RoutePage(props: Props) {
           </p>
         </div>
       </section>
+
+      <RelatedRoutes from={result.from} to={result.to} band={result.band} />
 
       {/* Transparency note */}
       <p className="mt-6 text-xs text-slate-400 max-w-2xl">

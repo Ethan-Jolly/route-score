@@ -7,6 +7,7 @@ import { getStationRoutes } from "@/lib/provider";
 import { stationByCrs } from "@/lib/stations";
 import { BAND_LABELS, TIER_COLORS, formatMins, isTimeBand, tierFor } from "@/lib/score";
 import type { RouteScoreResult, TimeBand } from "@/lib/types";
+import { routePath } from "@/lib/urls";
 
 interface Props {
   params: Promise<{ crs: string }>;
@@ -196,7 +197,7 @@ function RouteRow({ result, dir }: { result: RouteScoreResult; dir: Direction })
   return (
     <li>
       <Link
-        href={`/route/${result.from.crs}-${result.to.crs}?band=${result.band}`}
+        href={routePath(result.from.crs, result.to.crs, result.band)}
         prefetch={false}
         className="group flex items-center gap-3 rounded-xl border border-slate-200 bg-white p-3 shadow-sm hover:shadow-md hover:border-slate-300 transition-all"
       >

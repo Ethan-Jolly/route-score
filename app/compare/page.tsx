@@ -15,6 +15,7 @@ import {
 import { stationByCrs } from "@/lib/stations";
 import { BAND_LABELS, TIER_COLORS, formatMins, tierFor } from "@/lib/score";
 import type { RouteScoreResult, Station, TimeBand } from "@/lib/types";
+import { routePath } from "@/lib/urls";
 
 interface Props {
   searchParams: Promise<{ a?: string | string[]; b?: string | string[] }>;
@@ -327,7 +328,7 @@ function SideCard({ side, footer }: { side: Side; footer?: ReactNode }) {
     <div className="flex flex-col items-center rounded-2xl border border-slate-200 bg-white p-3 text-center shadow-sm sm:p-6">
       <h2 className="text-sm font-bold tracking-tight text-slate-900 sm:text-lg">
         <Link
-          href={`/route/${side.from.crs}-${side.to.crs}?band=${side.band}`}
+          href={routePath(side.from.crs, side.to.crs, side.band)}
           className="hover:text-emerald-700 transition-colors"
         >
           {side.from.name} <span className="font-normal text-slate-300">→</span>{" "}

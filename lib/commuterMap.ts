@@ -12,6 +12,7 @@ import { getStationRoutes } from "./provider";
 import { LONDON_TERMINALS } from "./routes";
 import { stationByCrs } from "./stations";
 import type { TimeBand } from "./types";
+import { routePath } from "./urls";
 
 const COORDS = coords as unknown as Record<string, [number, number]>;
 
@@ -82,7 +83,7 @@ export async function getCommuterMap(hubId: string, band: TimeBand): Promise<Com
       lon: c[1],
       hubCrs: hubStation.crs,
       hubName: hubStation.name,
-      href: `/route/${r.from.crs}-${r.to.crs}?band=${band}`,
+      href: routePath(r.from.crs, r.to.crs, band),
       score: r.score,
       onTimePct: r.onTimePct,
       expectedMins: r.expectedMins ?? null,

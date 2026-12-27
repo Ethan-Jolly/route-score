@@ -6,9 +6,14 @@ import { TrendBadge } from "@/components/TrendChart";
 import { CopyLinkButton } from "@/components/CopyLinkButton";
 import { NoServiceCard } from "@/components/NoServiceCard";
 import { RouteWarming } from "@/components/RouteWarming";
-import { getCachedRouteScore, parseRouteSlug } from "@/lib/provider";
+import {
+  bandsWithTrains,
+  getCachedRouteScore,
+  getRouteBands,
+  parseRouteSlug,
+} from "@/lib/provider";
 import { stationByCrs } from "@/lib/stations";
-import { canonicalRoutePath } from "@/lib/urls";
+import { canonicalRoutePath, routePath } from "@/lib/urls";
 import { BAND_LABELS } from "@/lib/score";
 import { SITE_NAME, STRAPLINE } from "@/lib/site";
 import type { Station, TimeBand } from "@/lib/types";
@@ -44,14 +49,17 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
   const r = await resolveRoute(props);
   if (!r.ok) return { title: "Route not found", robots: { index: false } };
   // The card is for sharing; search should send people to the full route page.
-  const canonical = canonicalRoutePath(r.from.crs, r.to.crs, r.band);
   if (!r.result || r.result.noService) {
     return {
       title: `${r.from.name} → ${r.to.name}`,
-      alternates: { canonical },
       robots: { index: false, follow: true },
     };
   }
+  const canonical = canonicalRoutePath(
+    r.from.crs,
+    r.to.crs,
+    bandsWithTrains(await getRouteBands(r.from.crs, r.to.crs))
+  );
   const title = `${r.from.name} → ${r.to.name}: ${r.result.score}/100`;
   return {
     title,
@@ -116,7 +124,7 @@ export default async function ScoreCardPage(props: Props) {
           path={`/score/${result.from.crs}-${result.to.crs}-${result.band}`}
         />
         <Link
-          href={`/route/${result.from.crs}-${result.to.crs}?band=${result.band}`}
+          href={routePath(result.from.crs, result.to.crs, result.band)}
           className="text-xs font-semibold text-slate-500 hover:text-slate-900 transition-colors"
         >
           See the full breakdown →
