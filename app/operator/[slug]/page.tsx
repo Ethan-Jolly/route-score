@@ -5,6 +5,7 @@ import { getOperatorCard, type OperatorRoute } from "@/lib/operators";
 import { TIER_COLORS, tierFor } from "@/lib/score";
 import { ScoreDial } from "@/components/ScoreDial";
 import { TrendBadge, TrendChart } from "@/components/TrendChart";
+import { routePath } from "@/lib/urls";
 
 export const revalidate = 3600;
 
@@ -120,7 +121,7 @@ function RouteList({
         {routes.map((r) => (
           <li key={`${r.from.crs}-${r.to.crs}`}>
             <Link
-              href={`/route/${r.from.crs}-${r.to.crs}?band=am-peak`}
+              href={routePath(r.from.crs, r.to.crs, "am-peak")}
               prefetch={false}
               className="group flex items-center gap-3 rounded-xl border border-slate-200 bg-white p-3 shadow-sm hover:shadow-md hover:border-slate-300 transition-all"
             >

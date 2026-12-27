@@ -6,6 +6,7 @@ import { searchStations } from "@/lib/stations";
 import { BAND_LABELS } from "@/lib/score";
 import type { Station, TimeBand } from "@/lib/types";
 import { useKnownRoutes } from "./useKnownRoutes";
+import { routePath } from "@/lib/urls";
 
 const BANDS: TimeBand[] = ["am-peak", "pm-peak", "off-peak"];
 
@@ -189,7 +190,7 @@ export function StationSearch({
   function go() {
     if (ready) {
       setLoading(true);
-      router.push(`/route/${from.crs}-${to.crs}?band=${band}`);
+      router.push(routePath(from.crs, to.crs, band));
     } else if (single) {
       setLoading(true);
       router.push(

@@ -2,13 +2,14 @@ import Link from "next/link";
 import { BAND_LABELS, TIER_COLORS, tierFor } from "@/lib/score";
 import { TrendBadge } from "./TrendChart";
 import type { RouteScoreResult } from "@/lib/types";
+import { routePath } from "@/lib/urls";
 
 /** Compact score card used for the homepage example routes. */
 export function MiniScoreCard({ result }: { result: RouteScoreResult }) {
   const color = TIER_COLORS[tierFor(result.score)];
   return (
     <Link
-      href={`/route/${result.from.crs}-${result.to.crs}?band=${result.band}`}
+      href={routePath(result.from.crs, result.to.crs, result.band)}
       className="group rounded-xl border border-slate-200 bg-white p-4 shadow-sm hover:shadow-md hover:border-slate-300 transition-all flex min-w-0 items-center gap-3 sm:gap-4"
       prefetch={false}
     >

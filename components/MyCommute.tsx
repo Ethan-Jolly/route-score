@@ -12,6 +12,7 @@ import {
 import { BAND_LABELS, TIER_COLORS, tierFor } from "@/lib/score";
 import { TrendBadge } from "./TrendChart";
 import type { RouteScoreResult } from "@/lib/types";
+import { routePath } from "@/lib/urls";
 
 /** The "since last time" baseline moves on at most once a day, so reloading
  * the homepage doesn't wipe out the change it just showed. */
@@ -55,7 +56,7 @@ export function MyCommute() {
   }, [pin?.from, pin?.to, pin?.band]);
 
   if (!pin) return null;
-  const href = `/route/${pin.from}-${pin.to}?band=${pin.band}`;
+  const href = routePath(pin.from, pin.to, pin.band);
   const score = result?.score;
   const delta = score !== undefined && baseline ? score - baseline.score : 0;
   const since = baseline

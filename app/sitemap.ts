@@ -12,11 +12,18 @@ import { stationByCrs } from "@/lib/stations";
 export const revalidate = 86400;
 
 /**
+ * How many routes to list, busiest first. The site is new to Google, so point
+ * it at the routes most people travel rather than thousands at once; the rest
+ * can still be found through links. Raise this as the listed ones get indexed
+ * (Search Console → Pages). December 2026.
+ */
+const ROUTE_LIMIT = 500;
+
+/**
  * Every page worth finding in search: the fixed pages, each monthly report,
- * each operator, every station that has a scored route, and every route in
- * each band it has trains in. Routes and stations with nothing stored are
- * left out, since a crawler would only see a loading screen. Well under the
- * 50,000-URL limit for one sitemap (about 3,400 routes today).
+ * each operator, the busiest routes (one main page each, not one per band)
+ * and the stations on them. Routes with nothing stored are left out, since a
+ * crawler would only see a loading screen.
  */
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const url = (path: string) => `${SITE_URL}${path}`;
@@ -49,8 +56,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   }
 
   const stations = new Set<string>();
-  for (const r of routes) {
-    if (!stationByCrs(r.from) || !stationByCrs(r.to)) continue;
+  const known = routes.filter((r) => stationByCrs(r.from) && stationByCrs(r.to));
+  for (const r of known.slice(0, ROUTE_LIMIT)) {
     stations.add(r.from);
     stations.add(r.to);
     const bands = [
@@ -58,13 +65,11 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       r.pmPeak && ("pm-peak" as const),
       r.offPeak && ("off-peak" as const),
     ].filter((b) => b !== false);
-    for (const band of bands) {
-      pages.push({
-        url: url(canonicalRoutePath(r.from, r.to, band)),
-        changeFrequency: "weekly",
-        priority: band === "am-peak" ? 0.6 : 0.5,
-      });
-    }
+    pages.push({
+      url: url(canonicalRoutePath(r.from, r.to, bands)),
+      changeFrequency: "weekly",
+      priority: 0.6,
+    });
   }
   for (const crs of [...stations].sort()) {
     pages.push({ url: url(`/station/${crs}`), changeFrequency: "weekly", priority: 0.5 });

@@ -19,6 +19,7 @@ import {
   tierFor,
 } from "@/lib/score";
 import type { RouteScoreResult, Station, TimeBand } from "@/lib/types";
+import { routePath } from "@/lib/urls";
 
 type Param = string | string[] | undefined;
 
@@ -407,7 +408,7 @@ function LegCard({ leg, band, label }: { leg: Leg; band: TimeBand; label: string
       </p>
       <h2 className="mt-0.5 text-sm font-bold tracking-tight text-slate-900 sm:text-lg">
         <Link
-          href={`/route/${leg.from.crs}-${leg.to.crs}?band=${band}`}
+          href={routePath(leg.from.crs, leg.to.crs, band)}
           className="hover:text-emerald-700 transition-colors"
         >
           {leg.from.name} <span className="font-normal text-slate-300">→</span>{" "}
