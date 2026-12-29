@@ -7,6 +7,7 @@ import { getOperatorCards } from "@/lib/operators";
 import { getAvailableReportMonths } from "@/lib/report";
 import { canonicalRoutePath } from "@/lib/urls";
 import { stationByCrs } from "@/lib/stations";
+import { comparableMonths } from "@/lib/window";
 
 // Rebuilt daily: new routes appear as the ingest stores them.
 export const revalidate = 86400;
@@ -42,8 +43,11 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   if (!hspConfigured() || !dbConfigured()) return pages;
 
+  // Months nearly every route has: over the full window, routes missing half
+  // their months would look half as busy as they are.
+  const comparable = (await comparableMonths()).all;
   const [routes, operators, months] = await Promise.all([
-    getSitemapRoutes(scoreWindow().periods),
+    getSitemapRoutes(comparable.length > 0 ? comparable : scoreWindow().periods),
     getOperatorCards(),
     getAvailableReportMonths(),
   ]);

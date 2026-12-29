@@ -19,7 +19,7 @@ import { dbConfigured, ensureSchema, getServiceRows, type HourRow } from "./db";
 import { hspConfigured, tocNamesFor } from "./hsp";
 import { demoMonthlyMetrics } from "./demo";
 import { weekdaysBetween } from "./periods";
-import { fineCounts, getPageHourRows, hoursComplete, scoreWindow } from "./provider";
+import { fineCounts, getPageHourRows, hoursComplete, scoreWindow, withoutBlankMonths } from "./provider";
 import type { TimeBand } from "./types";
 
 export interface HourStat {
@@ -87,9 +87,10 @@ export async function getRouteDetail(
   if (!dbConfigured()) return null;
   try {
     const { periods } = scoreWindow();
-    const hourRows = await getPageHourRows(from, to, periods);
+    const stored = await getPageHourRows(from, to, periods);
+    const hourRows = withoutBlankMonths(stored);
     // While a route is filling, its trains are read fresh along with its hours.
-    const readServices = hoursComplete(hourRows) ? cachedServiceStats : freshServiceStats;
+    const readServices = hoursComplete(stored) ? cachedServiceStats : freshServiceStats;
     return {
       hours: hourStats(hourRows),
       ...(await readServices(from, to, periods, band)),

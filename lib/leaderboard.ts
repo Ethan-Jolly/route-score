@@ -1,9 +1,9 @@
 /**
  * Builds the best/worst leaderboards from cached route data.
  *
- * Ranking is over the curated universe (lib/routes.ts) that the ingest fills,
- * scored on the same window as a route page: the 12 complete months plus the
- * month in progress.
+ * Ranking is over every route the ingest fills, scored on the months nearly
+ * all of them have (lib/window.ts), so each is judged on the same period. That
+ * can be shorter than the year a route page covers.
  * The UK board is national; the London board is the subset touching a London
  * terminal, plus the London Overground and Elizabeth line routes. A route needs enough months and enough weekly service to qualify,
  * so the boards reflect real, well-travelled routes rather than statistical
@@ -18,12 +18,12 @@ import {
   PEAK_HOURS,
   compositeScore,
   gapBetweenTrains,
-  last12Months,
   metricsFromCounts,
   verdictFor,
 } from "./score";
 import { dbConfigured, ensureSchema, getRouteAggregates } from "./db";
-import { currentMonth, weekdaysBetween } from "./periods";
+import { weekdaysBetween } from "./periods";
+import { comparableMonths } from "./window";
 import { hspConfigured } from "./hsp";
 import { fineDelayEnabled } from "./fineDelay";
 import { demoMonthlyMetrics } from "./demo";
@@ -57,6 +57,8 @@ export interface Leaderboard {
   london: Board;
   /** How many routes qualified (had enough data) for the national board. */
   qualified: number;
+  /** The months every ranked route is scored on; empty in demo mode. */
+  months: string[];
   /** "hsp" once real data is flowing, "demo" in local dev without a DB. */
   source: "hsp" | "demo";
 }
@@ -126,7 +128,8 @@ function toEntry(a: RouteAggregate): LeaderboardEntry | null {
 function assemble(
   aggregates: RouteAggregate[],
   source: "hsp" | "demo",
-  size: number
+  size: number,
+  months: string[] = []
 ): Leaderboard {
   const entries = aggregates
     .filter(
@@ -142,6 +145,7 @@ function assemble(
     uk: rank(entries, size),
     london: rank(london, size),
     qualified: entries.length,
+    months,
     source,
   };
 }
@@ -177,8 +181,9 @@ export async function getLeaderboard(size = 10): Promise<Leaderboard> {
     return assemble(demoAggregates(), "demo", size);
   }
   await ensureSchema();
+  const months = await comparableMonths();
   const [totals, fine] = await Promise.all([
-    getRouteAggregates(PEAK_HOURS, [...last12Months(), currentMonth()], MIN_MONTHS),
+    getRouteAggregates(PEAK_HOURS, months.all, months.closed),
     fineDelayEnabled(),
   ]);
   const aggregates = totals.map((t) => ({
@@ -194,5 +199,5 @@ export async function getLeaderboard(size = 10): Promise<Leaderboard> {
     totalTrains: t.trains,
     months: t.months,
   }));
-  return assemble(aggregates, "hsp", size);
+  return assemble(aggregates, "hsp", size, months.all);
 }

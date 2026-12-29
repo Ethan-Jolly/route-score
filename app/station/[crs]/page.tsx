@@ -24,7 +24,7 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
   if (!station) return { title: "Station not found", robots: { index: false } };
   return {
     title: `${station.name}: every route scored`,
-    description: `How reliable are trains from ${station.name}? Scores out of 100 for every direct route from and to ${station.name}, from a year of punctuality data.`,
+    description: `How reliable are trains from ${station.name}? Scores out of 100 for every direct route from and to ${station.name}, from National Rail punctuality data.`,
     alternates: { canonical: `/station/${station.crs}` },
   };
 }
@@ -142,6 +142,8 @@ export default async function StationPage(props: Props) {
           <p className="mt-3 text-xs text-slate-400">
             {BAND_LABELS[band]} scores. Only routes someone has already looked
             up are listed.
+            {routes.some((r) => !r.coverage && r.history.months < 11) &&
+              " Some only have data for part of the past year, so their scores cover fewer months than others. Each route's page says which."}
           </p>
         </>
       )}

@@ -77,4 +77,8 @@ export interface RouteScoreResult {
   /** Present while history is still being collected: the score is provisional,
    * built from only the `months` most recent complete months of `total`. */
   coverage?: { months: number; total: number };
+  /** The finished months the score really covers, out of the last 12. HSP has
+   * nothing before June 2026 for some routes. `since` is the first month
+   * counted, when there are no gaps after it. */
+  history: { months: number; since: string | null };
 }

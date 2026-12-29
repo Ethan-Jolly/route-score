@@ -64,12 +64,21 @@ export interface NetworkFigures {
   score: number;
 }
 
+/** This month against an earlier one, on the routes that have both: the two
+ * months' full lists can differ by hundreds of routes. */
+export interface Comparison {
+  month: string;
+  routes: number;
+  then: NetworkFigures;
+  now: NetworkFigures;
+}
+
 export interface MonthReport {
   month: string;
   routesScored: number;
   network: NetworkFigures;
-  previous: { month: string; network: NetworkFigures } | null;
-  yearAgo: { month: string; network: NetworkFigures } | null;
+  previous: Comparison | null;
+  yearAgo: Comparison | null;
   best: ReportRoute[];
   worst: ReportRoute[];
   improved: ReportRoute[];
@@ -212,6 +221,16 @@ function networkFigures(routes: RouteData[], month: string): NetworkFigures | nu
   };
 }
 
+function compareMonths(routes: RouteData[], month: string, earlier: string): Comparison | null {
+  const both = inBoth(routes, month, earlier);
+  const now = networkFigures(both, month);
+  const then = networkFigures(both, earlier);
+  return now && then ? { month: earlier, routes: both.length, then, now } : null;
+}
+
+const inBoth = (routes: RouteData[], a: string, b: string) =>
+  routes.filter((r) => [a, b].every((p) => r.months.some((m) => m.period === p)));
+
 function scoreRoutes(routes: RouteData[], month: string, prev: string): ReportRoute[] {
   const out: ReportRoute[] = [];
   for (const r of routes) {
@@ -244,14 +263,14 @@ function scoreOperators(routes: RouteData[], month: string, prev: string): Repor
   }
   const out: ReportOperator[] = [];
   for (const [code, list] of byOp) {
-    const only = (period: string) =>
-      list
+    const only = (period: string, from = list) =>
+      from
         .map((r) => ({ ...r, months: r.months.filter((m) => m.period === period) }))
         .filter((r) => r.months.length > 0);
     const cur = only(month);
     if (cur.length < MIN_ROUTES) continue;
     const p = pooledOperator(cur);
-    const before = only(prev);
+    const both = inBoth(list, month, prev);
     const name = TOC_NAMES[code];
     out.push({
       name,
@@ -259,7 +278,10 @@ function scoreOperators(routes: RouteData[], month: string, prev: string): Repor
       score: p.score,
       onTimePct: p.onTimePct,
       routes: cur.length,
-      change: before.length >= MIN_ROUTES ? p.score - pooledOperator(before).score : null,
+      change:
+        both.length >= MIN_ROUTES
+          ? pooledOperator(only(month, both)).score - pooledOperator(only(prev, both)).score
+          : null,
     });
   }
   return out.sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
@@ -274,8 +296,6 @@ async function computeReport(month: string): Promise<MonthReport | null> {
 
   const network = networkFigures(routes, month);
   if (!network) return null;
-  const prevNet = networkFigures(routes, prev);
-  const yearNet = networkFigures(routes, lastYear);
 
   const scored = scoreRoutes(routes, month, prev);
   const byScore = [...scored].sort((a, b) => b.score - a.score || b.onTimePct - a.onTimePct);
@@ -288,8 +308,8 @@ async function computeReport(month: string): Promise<MonthReport | null> {
     month,
     routesScored: scored.length,
     network,
-    previous: prevNet ? { month: prev, network: prevNet } : null,
-    yearAgo: yearNet ? { month: lastYear, network: yearNet } : null,
+    previous: compareMonths(routes, month, prev),
+    yearAgo: compareMonths(routes, month, lastYear),
     best: byScore.slice(0, LIST_SIZE),
     worst: byScore.slice(-LIST_SIZE).reverse(),
     improved: byChange.filter((r) => r.change! > 0).slice(0, MOVERS_SIZE),
@@ -310,6 +330,6 @@ export const getAvailableReportMonths = unstable_cache(
   { revalidate: 6 * 3600 }
 );
 
-export const getMonthReport = unstable_cache(computeReport, ["month-report-v1"], {
+export const getMonthReport = unstable_cache(computeReport, ["month-report-v2"], {
   revalidate: 6 * 3600,
 });

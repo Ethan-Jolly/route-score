@@ -16,6 +16,12 @@ export function currentMonth(now = new Date()): string {
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}`;
 }
 
+/** How many months from one period to another, both included. */
+export function periodSpan(first: string, last: string): number {
+  const n = (p: string) => Number(p.slice(0, 4)) * 12 + Number(p.slice(5));
+  return n(last) - n(first) + 1;
+}
+
 /** Last calendar day of a period, as YYYY-MM-DD. */
 export function monthEnd(period: string): string {
   const [y, m] = period.split("-").map(Number);

@@ -284,6 +284,10 @@ const MAX_DAY_SPAN = 7;
  *      (read before step 2 overwrites the snapshot);
  *   2. the hours themselves are upserted;
  *   3. their services, when the rows carry them, replace the stored ones.
+ *
+ * An empty hour never replaces one with trains in it. HSP can return nothing
+ * for months it used to have (as from 11 December 2026), and trains that ran
+ * can't stop having run, so the stored hour is kept.
  */
 export async function upsertHourRows(
   from: string,
@@ -298,7 +302,7 @@ export async function upsertHourRows(
   const sql = db();
   const col = <K extends keyof HourCounts>(k: K) => rows.map((r) => r[k]);
   const hours = col("hour");
-  const withServices = rows.filter((r) => r.serviceList);
+  const withServices = rows.filter((r) => r.serviceList && r.serviceList.length > 0);
   const packed = Object.fromEntries(
     withServices.map((r) => [
       r.hour,
@@ -386,8 +390,9 @@ export async function upsertHourRows(
         through_date = EXCLUDED.through_date,
         final = EXCLUDED.final,
         fetched_at = now()
+      WHERE NOT (hourly_metrics.trains > 0 AND EXCLUDED.trains = 0)
     `);
-  if (withServices.length > 0) {
+  if (Object.keys(packed).length > 0) {
     queries.push(sql`
       INSERT INTO service_months (from_crs, to_crs, period, services)
       VALUES (${from}, ${to}, ${period}, ${JSON.stringify(packed)}::jsonb)
@@ -681,6 +686,29 @@ export async function recordLookup(
   );
 }
 
+/** How many routes have trains in every one of the given hours' rows, per
+ * period: how well covered each month is. */
+export async function getRouteCountsByPeriod(
+  periods: string[],
+  hours: number[]
+): Promise<{ period: string; routes: number }[]> {
+  const sql = db();
+  const rows = (await withRetry(
+    () => sql`
+      SELECT period, COUNT(*)::int AS routes
+      FROM (
+        SELECT from_crs, to_crs, period
+        FROM hourly_metrics
+        WHERE hour = ANY(${hours}) AND period = ANY(${periods})
+        GROUP BY from_crs, to_crs, period
+        HAVING COUNT(*) = ${hours.length} AND SUM(trains) > 0
+      ) m
+      GROUP BY period
+    `
+  )) as Record<string, unknown>[];
+  return rows.map((r) => ({ period: r.period as string, routes: Number(r.routes) }));
+}
+
 export interface PopularRoute {
   from: string;
   to: string;
@@ -706,13 +734,13 @@ export interface RouteAggregate {
 /**
  * Totals for every route over the given hours and periods, for the
  * leaderboard. A month only counts when all the requested hours are stored
- * (so a half-fetched month can't skew a route), and a route needs `minMonths`
- * of real service to qualify.
+ * (so a half-fetched month can't skew a route), and a route needs trains in
+ * every one of the `required` periods to qualify.
  */
 export async function getRouteAggregates(
   hours: number[],
   periods: string[],
-  minMonths = 6
+  required: string[]
 ): Promise<RouteAggregate[]> {
   const sql = db();
   const rows = (await withRetry(
@@ -743,7 +771,7 @@ export async function getRouteAggregates(
         HAVING COUNT(*) = ${hours.length}
       ) m
       GROUP BY from_crs, to_crs
-      HAVING COUNT(*) FILTER (WHERE trains > 0) >= ${minMonths}
+      HAVING COUNT(*) FILTER (WHERE trains > 0 AND period = ANY(${required})) = ${required.length}
     `
   )) as Record<string, unknown>[];
   return rows.map((r) => ({

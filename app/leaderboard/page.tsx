@@ -3,6 +3,7 @@ import { AdSlot } from "@/components/AdSlot";
 import type { Metadata } from "next";
 import { getLeaderboard, type Board, type LeaderboardEntry } from "@/lib/leaderboard";
 import { TIER_COLORS, tierFor } from "@/lib/score";
+import { monthSpan } from "@/lib/window";
 import { routePath } from "@/lib/urls";
 
 export async function generateMetadata(props: Props): Promise<Metadata> {
@@ -11,14 +12,14 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
     return {
       title: "London's worst train commutes, ranked (and the best)",
       description:
-        "The ten least and most reliable London commuter train routes, ranked on a year of peak-time punctuality data: delays, cancellations and how often trains run.",
+        "The ten least and most reliable London commuter train routes, ranked on peak-time punctuality data: delays, cancellations and how often trains run.",
       alternates: { canonical: "/leaderboard?scope=london" },
     };
   }
   return {
     title: "The UK's worst train routes, ranked (and the best)",
     description:
-      "The ten best and ten worst UK rail routes, ranked on a year of peak-time punctuality data. See the whole country or just London.",
+      "The ten best and ten worst UK rail routes, ranked on peak-time punctuality data. See the whole country or just London.",
     alternates: { canonical: "/leaderboard" },
   };
 }
@@ -39,6 +40,7 @@ export default async function LeaderboardPage(props: Props) {
 
   const board = await getLeaderboard(10);
   const active: Board = scope === "london" ? board.london : board.uk;
+  const span = monthSpan(board.months);
   const isDemo = board.source === "demo";
   const hasData = active.best.length > 0;
 
@@ -51,8 +53,8 @@ export default async function LeaderboardPage(props: Props) {
             : "The UK's best and worst train routes"}
         </h1>
         <p className="mt-2 max-w-2xl text-sm text-slate-500">
-          The ten best and ten worst routes we&apos;ve scored, on a year of
-          peak-time trains. Tap a route to see the detail, or see how each
+          The ten best and ten worst routes we&apos;ve scored, on
+          peak-time trains{span && ` from ${span}`}. Tap a route to see the detail, or see how each
           month went in the{" "}
           <Link href="/reports" className="font-medium text-emerald-700 hover:underline">
             monthly reports
@@ -98,10 +100,11 @@ export default async function LeaderboardPage(props: Props) {
 
       {hasData && (
         <p className="mt-6 text-xs text-slate-400">
-          Out of {board.qualified.toLocaleString()} routes with at least six
-          months of data and a regular service. Scores here use weekday peak
-          trains only (06:00–09:00 and 16:00–19:00), so every route is judged
-          on the same hours.
+          Out of {board.qualified.toLocaleString()} routes with a regular
+          service. Scores here use weekday peak trains only (06:00–09:00 and
+          16:00–19:00){span && ` from ${span}`}, so every route is judged on
+          the same months and hours. Route pages can cover a longer period, so
+          their scores may differ.
         </p>
       )}
 

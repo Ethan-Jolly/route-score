@@ -251,7 +251,7 @@ if (pruned) console.log(`Dropped ${pruned} day spans older than ${DAY_METRICS_KE
 
 // ---- Run -------------------------------------------------------------------
 
-const stats = { tasks: 0, completed: 0, failed: 0, hours: 0, trains: 0 };
+const stats = { tasks: 0, completed: 0, failed: 0, hours: 0, trains: 0, blank: 0 };
 const done = new Set<string>();
 let consecutiveFailures = 0;
 let aborted = false;
@@ -275,8 +275,9 @@ async function runTask(t: Task): Promise<void> {
       hours = ALL_HOURS.filter((h) => !have.has(h));
       if (hours.length === 0) return;
     }
+    const hint = await getServiceHint(t.from, t.to);
     const res = await fetchHspHours(t.from, t.to, range, hours, {
-      hint: await getServiceHint(t.from, t.to),
+      hint,
       deadline: endAt,
       onChunk: async (rows) => {
         await upsertHourRows(t.from, t.to, t.period, rows, range.to, range.final, {
@@ -288,6 +289,10 @@ async function runTask(t: Task): Promise<void> {
       },
     });
     if (res.complete) stats.completed++;
+    // Hours that have trains in other months but none at all in this one.
+    if (hours.some((h) => (hint.get(h) ?? 0) > 0) && res.rows.every((r) => r.trains === 0)) {
+      stats.blank++;
+    }
     consecutiveFailures = 0;
     console.log(
       `  ${t.from}-${t.to} ${t.period}: ${landed}/${hours.length} hours in ` +
@@ -374,6 +379,13 @@ const lines = [
     `${detail.detailed}/${detail.total} stored hours ` +
     `(${detail.total ? Math.round((100 * detail.detailed) / detail.total) : 0}%).`,
 ];
+if (stats.blank > 0) {
+  const warning =
+    `HSP returned no trains at all for ${stats.blank} route-months on routes that normally ` +
+    `have them. Stored hours with trains in them were kept.`;
+  lines.push(warning);
+  console.log(`::warning::${warning}`);
+}
 // Once the detail backfill is nearly done, switch average delay to the finer
 // buckets (the site reads this from app_settings, within an hour). Latched:
 // coverage only grows, and a later dip shouldn't flip the formula back.

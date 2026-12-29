@@ -82,7 +82,15 @@ So the design is:
     the background if the visitor leaves.
 
 Because old months are never deleted, the database also accumulates history
-beyond HSP's rolling one-year window.
+beyond what HSP still holds.
+
+**Blank months.** On 11 December 2026 HSP began returning nothing for months
+before June 2026, and the detail backfill stored that over real data for about
+1,050 routes. An empty hour can no longer replace one with trains in it. A month
+with no trains on a route that has them in other months is treated as missing:
+route pages say what period they cover, and anything that ranks routes uses only
+the months nearly all of them have (`lib/window.ts`). The ingest summary warns
+when HSP returns blanks.
 
 ### Running the ingest
 
