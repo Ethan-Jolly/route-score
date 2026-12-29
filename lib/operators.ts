@@ -4,8 +4,8 @@
  * Each route belongs to its **primary operator**: whichever TOC appears on
  * most of its stored peak hours. An operator's figures are its routes pooled
  * as if they were one big route — summed counts through the same formula as a
- * route — over the leaderboard's window and hours (both commuter peaks), so
- * operator, leaderboard and route scores are all on the same footing.
+ * route — over the leaderboard's months (lib/window.ts) and hours (both
+ * commuter peaks), so operators and the leaderboard are on the same footing.
  */
 
 import { unstable_cache } from "next/cache";
@@ -24,7 +24,7 @@ import { dbConfigured } from "./db";
 import { fineDelayEnabled } from "./fineDelay";
 import { TOC_NAMES, hspConfigured } from "./hsp";
 import { weekdaysBetween } from "./periods";
-import { scoreWindow } from "./provider";
+import { comparableMonths } from "./window";
 import { stationByCrs } from "./stations";
 import { CURATED_ROUTES } from "./routes";
 import { demoMonthlyMetrics } from "./demo";
@@ -87,7 +87,7 @@ export interface RouteData {
 
 async function loadRoutes(): Promise<RouteData[]> {
   const sql = neon(process.env.DATABASE_URL!);
-  const { periods } = scoreWindow();
+  const { all: periods, closed: required } = await comparableMonths();
   const useFine = await fineDelayEnabled();
   const rows = (await sql`
     SELECT from_crs || '>' || to_crs AS route, period,
@@ -131,6 +131,8 @@ async function loadRoutes(): Promise<RouteData[]> {
     if (!ranked.length || !TOC_NAMES[ranked[0][0]]) continue;
     const trains = months.reduce((s, m) => s + m.trains, 0);
     const weekdays = months.reduce((s, m) => s + m.weekdays, 0);
+    const have = new Set(months.map((m) => m.period));
+    if (required.some((p) => !have.has(p))) continue;
     if (months.length < MIN_MONTHS || trains / Math.max(1, weekdays) < MIN_TRAINS_PER_WEEKDAY) continue;
     out.push({ route, primary: ranked[0][0], shared: ranked.length > 1, months });
   }
@@ -270,7 +272,7 @@ function demoCards(): OperatorCard[] {
 }
 
 /** Every operator with a card, best first. Recomputed at most every 6 hours. */
-export const getOperatorCards = unstable_cache(computeCards, ["operator-cards-v1"], {
+export const getOperatorCards = unstable_cache(computeCards, ["operator-cards-v2"], {
   revalidate: 6 * 3600,
 });
 

@@ -4,6 +4,7 @@ import type {
   ScoreBreakdown,
   TimeBand,
   Trend,
+  RouteScoreResult,
 } from "./types";
 
 export const BAND_LABELS: Record<TimeBand, string> = {
@@ -255,6 +256,15 @@ export function formatMins(mins: number): string {
   if (m < 60) return `${m} min`;
   const rest = m % 60;
   return rest === 0 ? `${Math.floor(m / 60)}h` : `${Math.floor(m / 60)}h ${rest}m`;
+}
+
+/** The period a route's score covers, to follow "over" or "from". The newest
+ * finished month can be missing for a few days, so 11 is still a year. */
+export function periodCovered(r: Pick<RouteScoreResult, "coverage" | "history">): string {
+  if (r.coverage) return `the most recent ${r.coverage.months} months`;
+  if (r.history.months >= 11) return "the past 12 months";
+  if (r.history.since) return `the period since ${formatMonthLong(r.history.since)}`;
+  return `${r.history.months} of the past 12 months`;
 }
 
 /** The 12 complete calendar months preceding the current one, oldest first. */

@@ -14,7 +14,7 @@ import {
 } from "@/lib/provider";
 import { stationByCrs } from "@/lib/stations";
 import { canonicalRoutePath, routePath } from "@/lib/urls";
-import { BAND_LABELS } from "@/lib/score";
+import { BAND_LABELS, periodCovered } from "@/lib/score";
 import { SITE_NAME, STRAPLINE } from "@/lib/site";
 import type { Station, TimeBand } from "@/lib/types";
 
@@ -115,7 +115,7 @@ export default async function ScoreCardPage(props: Props) {
           Based on {result.totalTrains.toLocaleString("en-GB")} services ·{" "}
           {result.coverage
             ? `most recent ${result.coverage.months} months (provisional)`
-            : "past 12 months"}
+            : periodCovered(result).replace(/^the (period )?/, "")}
         </p>
       </div>
 

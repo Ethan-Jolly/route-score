@@ -38,6 +38,7 @@ import {
   BAND_LABELS,
   formatMins,
   formatMonthLong,
+  periodCovered,
   TIER_COLORS,
   tierFor,
 } from "@/lib/score";
@@ -139,9 +140,7 @@ export default async function RoutePage(props: Props) {
   // The band still being collected, if any: the one asked for (while another
   // band stands in), or the one on screen (while its history loads).
   const collecting = fallback ? r.band : result.coverage ? result.band : null;
-  const period = result.coverage
-    ? `the most recent ${result.coverage.months} months`
-    : "the past 12 months";
+  const period = periodCovered(result);
 
   const color = TIER_COLORS[tierFor(result.score)];
   const slug = routeSlug(result.from.crs, result.to.crs, result.band);

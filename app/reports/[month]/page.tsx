@@ -48,7 +48,7 @@ export default async function MonthReportPage(props: Props) {
   const newer = i > 0 ? months[i - 1] : null;
   const older = i >= 0 && i < months.length - 1 ? months[i + 1] : null;
   const name = formatMonthLong(report.month);
-  const prev = report.previous?.network ?? null;
+  const prev = report.previous;
 
   return (
     <div className="mx-auto max-w-5xl px-4 pb-12">
@@ -75,7 +75,7 @@ export default async function MonthReportPage(props: Props) {
           label="Peak trains on time"
           value={`${Math.round(report.network.onTimePct)}%`}
           detail="arrived within 5 minutes"
-          change={prev ? report.network.onTimePct - prev.onTimePct : null}
+          change={prev ? prev.now.onTimePct - prev.then.onTimePct : null}
           since={report.previous?.month ?? null}
           unit="pts"
         />
@@ -83,7 +83,7 @@ export default async function MonthReportPage(props: Props) {
           label="Not cancelled or 30+ late"
           value={`${Math.round(report.network.reliabilityPct)}%`}
           detail="of peak trains"
-          change={prev ? report.network.reliabilityPct - prev.reliabilityPct : null}
+          change={prev ? prev.now.reliabilityPct - prev.then.reliabilityPct : null}
           since={report.previous?.month ?? null}
           unit="pts"
         />
@@ -91,7 +91,7 @@ export default async function MonthReportPage(props: Props) {
           label="Typical route score"
           value={`${report.network.score}/100`}
           detail={report.verdict}
-          change={prev ? report.network.score - prev.score : null}
+          change={prev ? prev.now.score - prev.then.score : null}
           since={report.previous?.month ?? null}
           unit=""
         />
@@ -99,8 +99,10 @@ export default async function MonthReportPage(props: Props) {
       {report.yearAgo && (
         <p className="mt-3 text-xs text-slate-500">
           A year earlier, in {formatMonthLong(report.yearAgo.month)},{" "}
-          {Math.round(report.yearAgo.network.onTimePct)}% of peak trains were
-          on time.
+          {Math.round(report.yearAgo.then.onTimePct)}% of peak trains were on
+          time, against {Math.round(report.yearAgo.now.onTimePct)}% this time, on
+          the {report.yearAgo.routes.toLocaleString("en-GB")} routes we have for
+          both.
         </p>
       )}
 
@@ -171,7 +173,7 @@ export default async function MonthReportPage(props: Props) {
           </Link>
         ) : (
           <Link href="/leaderboard" className="text-slate-600 hover:text-emerald-700">
-            The full-year leaderboard →
+            The leaderboard →
           </Link>
         )}
       </nav>
@@ -180,8 +182,8 @@ export default async function MonthReportPage(props: Props) {
         Scores use the same formula as every route page: 50% trains within 5
         minutes, 25% not cancelled or 30+ minutes late, 15% how late the late
         ones were and 10% frequency. A route counts only when all its peak
-        hours are stored for the whole month. Changes compare with the
-        previous month&apos;s score on the same basis.
+        hours are stored for the whole month, so earlier months cover fewer
+        routes. Changes only compare routes we have in both months.
       </p>
     </div>
   );

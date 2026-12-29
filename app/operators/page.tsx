@@ -1,13 +1,14 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import { getOperatorCards } from "@/lib/operators";
+import { comparableMonths, monthSpan } from "@/lib/window";
 import { TIER_COLORS, tierFor } from "@/lib/score";
 import { TrendBadge } from "@/components/TrendChart";
 
 export const metadata: Metadata = {
   title: "Train operators ranked",
   description:
-    "Every UK train operator scored out of 100 on a year of peak-time punctuality across the routes it runs.",
+    "Every UK train operator scored out of 100 on peak-time punctuality across the routes it runs.",
   alternates: { canonical: "/operators" },
 };
 
@@ -15,6 +16,7 @@ export const revalidate = 3600;
 
 export default async function OperatorsPage() {
   const cards = await getOperatorCards();
+  const span = monthSpan((await comparableMonths()).all);
 
   return (
     <div className="mx-auto max-w-3xl px-4 pb-12">
@@ -24,7 +26,7 @@ export default async function OperatorsPage() {
         </h1>
         <p className="mt-2 max-w-2xl text-sm text-slate-500">
           Each operator scored on the routes it mainly runs, as if they were
-          one big route: weekday peak trains over the past year. Tap one for
+          one big route: weekday peak trains{span && ` from ${span}`}. Tap one for
           its report card.
         </p>
       </section>

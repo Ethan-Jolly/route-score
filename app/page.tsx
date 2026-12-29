@@ -53,7 +53,7 @@ export default async function HomePage() {
           {opening} <span className="text-emerald-600">{accent}</span>
         </h1>
         <p className="rise-in-delay-1 mx-auto mt-3 max-w-xl text-balance text-slate-500">
-          Pick your route and get a score out of 100, worked out from a year of
+          Pick your route and get a score out of 100, worked out from up to a year of
           National Rail punctuality data. Free, and no sign-up.
         </p>
       </section>
@@ -150,9 +150,9 @@ export default async function HomePage() {
           </p>
         </div>
         <div>
-          <h3 className="font-semibold text-slate-900">A full year</h3>
+          <h3 className="font-semibold text-slate-900">Up to a year of trains</h3>
           <p className="mt-1 text-slate-500">
-            Scores cover the last twelve months and are shown month by month,
+            Scores cover up to the last twelve months, shown month by month,
             so you can see whether a line is getting better or worse.
           </p>
         </div>

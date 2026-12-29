@@ -26,7 +26,7 @@ export const metadata: Metadata = {
     template: `%s · ${SITE_NAME}`,
   },
   description:
-    "A score out of 100 for any direct UK rail route, worked out from a year of National Rail punctuality data.",
+    "A score out of 100 for any direct UK rail route, worked out from up to a year of National Rail punctuality data.",
 };
 
 export default function RootLayout({

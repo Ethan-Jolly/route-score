@@ -13,7 +13,7 @@ import {
   routeSlug,
 } from "@/lib/provider";
 import { stationByCrs } from "@/lib/stations";
-import { BAND_LABELS, TIER_COLORS, formatMins, tierFor } from "@/lib/score";
+import { BAND_LABELS, TIER_COLORS, formatMins, periodCovered, tierFor } from "@/lib/score";
 import type { RouteScoreResult, Station, TimeBand } from "@/lib/types";
 import { routePath } from "@/lib/urls";
 
@@ -364,6 +364,11 @@ function SideCard({ side, footer }: { side: Side; footer?: ReactNode }) {
           {r.coverage && (
             <p className="mt-2 rounded-full bg-sky-50 px-2 py-0.5 text-[11px] font-semibold text-sky-800">
               Provisional, {r.coverage.months} months so far
+            </p>
+          )}
+          {!r.coverage && r.history.months < 11 && (
+            <p className="mt-2 text-[11px] text-slate-400">
+              Covers {periodCovered(r)}
             </p>
           )}
         </>

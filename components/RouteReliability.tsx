@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { BAND_LABELS, TIER_COLORS, formatMins, tierFor } from "@/lib/score";
+import { BAND_LABELS, TIER_COLORS, formatMins, periodCovered, tierFor } from "@/lib/score";
 import { routePath } from "@/lib/urls";
 import type { RouteScoreResult, Station } from "@/lib/types";
 
@@ -25,9 +25,7 @@ export function RouteReliability({
   const byPunctuality = [...results].sort((a, b) => b.onTimePct - a.onTimePct);
   const best = byPunctuality[0];
   const worst = byPunctuality[byPunctuality.length - 1];
-  const period = shown.coverage
-    ? `the most recent ${shown.coverage.months} months`
-    : "the past 12 months";
+  const period = periodCovered(shown);
 
   return (
     <section className="rise-in-delay-2 mt-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">

@@ -84,7 +84,7 @@ export default async function ReportsPage() {
         <Link href="/leaderboard" className="underline hover:text-slate-600">
           leaderboard
         </Link>{" "}
-        ranks routes on the past twelve months, and every route page shows its
+        ranks routes over several months, and every route page shows its
         score month by month.
       </p>
     </div>

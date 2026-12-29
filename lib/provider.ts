@@ -40,7 +40,7 @@ import {
   type FineCounts,
 } from "./score";
 import { cachedRead } from "./cachedRead";
-import { currentMonth, periodRange, weekdaysBetween } from "./periods";
+import { currentMonth, periodRange, periodSpan, weekdaysBetween } from "./periods";
 import { CURATED_ROUTES } from "./routes";
 import { BANDS } from "./urls";
 import { stationByCrs } from "./stations";
@@ -144,6 +144,14 @@ export const getPageHourRows = cachedRead(
   },
   hoursComplete
 );
+
+/** Leaves out months HSP returned nothing for: stored, but without a single
+ * train on a route that has them in other months. They're gaps in the data, not
+ * months without a service. */
+export function withoutBlankMonths(rows: HourRow[]): HourRow[] {
+  const running = new Set(rows.filter((r) => r.trains > 0).map((r) => r.period));
+  return running.size === 0 ? rows : rows.filter((r) => running.has(r.period));
+}
 
 async function loadRoute(
   from: Station,
@@ -504,7 +512,7 @@ export async function getStationRoutes(
 /** The scored result is cached rather than its rows, which run to thousands at
  * a London terminal. A route someone looks up shows here within hours. */
 const readStationRoutes = cachedRead(
-  "station-routes-v1",
+  "station-routes-v2",
   async (
     crs: string,
     band: TimeBand,
@@ -644,6 +652,13 @@ function assemble(
     (m) => !m.partial || closed.length === 0 || m.totalTrains >= avgTrains * 0.4
   );
 
+  const counted = withService.map((m) => m.month);
+  const span = periodSpan(counted[0], counted[counted.length - 1]);
+  const history = {
+    months: closed.length,
+    since: span === counted.length ? counted[0] : null,
+  };
+
   const source = withService.some((m) => m.source === "hsp") ? "hsp" : "demo";
   const agg = aggregateMetrics(withService);
   const { score, breakdown } = compositeScore(
@@ -696,6 +711,7 @@ function assemble(
     source,
     dataThrough,
     coverage,
+    history,
   };
 }
 
