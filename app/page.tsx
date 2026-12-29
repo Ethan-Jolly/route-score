@@ -31,7 +31,8 @@ const HEADLINES: Array<[string, string]> = [
 
 // Render per-request so the example cards reflect whatever routes are warm in
 // the DB right now (a static build would freeze them at build time), and so
-// the headline can vary. The six cached DB reads are cheap and run in parallel.
+// the headline can vary. The six reads are cached for a few hours
+// (lib/cachedRead.ts) and run in parallel.
 export const dynamic = "force-dynamic";
 
 export default async function HomePage() {

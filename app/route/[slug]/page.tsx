@@ -1,5 +1,6 @@
 import { cache } from "react";
 import Link from "next/link";
+import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { after } from "next/server";
 import type { Metadata } from "next";
@@ -13,6 +14,7 @@ import { HourStrip } from "@/components/HourStrip";
 import { ServiceTable } from "@/components/ServiceTable";
 import { DelayCost } from "@/components/DelayCost";
 import { PinCommuteButton } from "@/components/PinCommuteButton";
+import { isBotUserAgent } from "@/lib/bots";
 import { getRouteDetail } from "@/lib/detail";
 import { operatorSlug } from "@/lib/operators";
 import { MonthNotes } from "@/components/MonthNotes";
@@ -46,7 +48,7 @@ interface Props {
   searchParams: Promise<{ band?: string }>;
 }
 
-/** One DB read per request, shared by the metadata and the page. */
+/** One read per request, shared by the metadata and the page. */
 const routeBands = cache(getRouteBands);
 
 type Bands = Awaited<ReturnType<typeof getRouteBands>>;
@@ -121,7 +123,11 @@ export default async function RoutePage(props: Props) {
   const r = await resolveRoute(props);
   if (!r.ok) notFound();
   const { from, to, band } = r;
-  after(() => recordRouteView(from.crs, to.crs, band));
+  // People only: the ingest refreshes the most recently viewed routes first,
+  // and crawlers view thousands a day.
+  if (!isBotUserAgent((await headers()).get("user-agent"))) {
+    after(() => recordRouteView(from.crs, to.crs, band));
+  }
   const fallback = r.result ? null : storedFallback(r.bands, r.band);
   if (!r.result && !fallback) {
     return <RouteWarming from={r.from} to={r.to} band={r.band} />;
