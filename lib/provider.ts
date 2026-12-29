@@ -39,6 +39,7 @@ import {
   verdictFor,
   type FineCounts,
 } from "./score";
+import { cachedRead } from "./cachedRead";
 import { currentMonth, periodRange, weekdaysBetween } from "./periods";
 import { CURATED_ROUTES } from "./routes";
 import { BANDS } from "./urls";
@@ -121,6 +122,28 @@ interface RouteState {
   closedStored: number;
   closedTotal: number;
 }
+
+/** Whether a route's hours are all in, so only the ingest will change them.
+ * The newest finished month may be missing: the ingest may not have reached it
+ * yet just after a month ends (as in RouteState.full). */
+export function hoursComplete(rows: HourRow[]): boolean {
+  const stored = new Set(rows.map((r) => `${r.period}|${r.hour}`));
+  return last12Months()
+    .slice(0, -1)
+    .every((p) => STORED_HOURS.every((h) => stored.has(`${p}|${h}`)));
+}
+
+/** A route's stored hours for showing on a page, up to a few hours old. One
+ * entry serves every band and every page about the route. Filling a route must
+ * use loadRoute, which always reads the database. */
+export const getPageHourRows = cachedRead(
+  "route-hours-v1",
+  async (from: string, to: string, periods: string[]): Promise<HourRow[]> => {
+    await ensureSchema();
+    return getHourRows(from, to, periods);
+  },
+  hoursComplete
+);
 
 async function loadRoute(
   from: Station,
@@ -244,7 +267,8 @@ export async function getRouteScore(
 }
 
 /**
- * Count a view of a route page. Stored routes never reach fillStep, so without
+ * Count a person's view of a route page (the page leaves crawlers out, or they
+ * would decide what the ingest refreshes first). Stored routes never reach fillStep, so without
  * this the ingest's looked-up-routes priority (and route_lookups as a record
  * of demand) would only ever see routes that weren't stored yet.
  */
@@ -386,8 +410,11 @@ export async function getCachedRouteScore(
   if (!dbConfigured()) return null;
 
   try {
-    await ensureSchema();
-    return assembleState(from, to, band, await loadRoute(from, to, band));
+    const [rows, fine] = await Promise.all([
+      getPageHourRows(from.crs, to.crs, scoreWindow().periods),
+      fineDelayEnabled(),
+    ]);
+    return assembleState(from, to, band, buildState(rows, band, fine));
   } catch {
     // A transient DB failure shouldn't 500 the page — degrade to "not cached"
     // (the caller shows the warming UI, which self-heals when the DB recovers).
@@ -396,7 +423,7 @@ export async function getCachedRouteScore(
 }
 
 /**
- * Every band of a route from one DB read, for pages that compare them. Never
+ * Every band of a route from one read, for pages that compare them. Never
  * calls HSP; a band that isn't stored (or a DB failure) is null, as in
  * getCachedRouteScore.
  */
@@ -416,9 +443,8 @@ export async function getRouteBands(
   if (!dbConfigured()) return out;
 
   try {
-    await ensureSchema();
     const [rows, fine] = await Promise.all([
-      getHourRows(from.crs, to.crs, scoreWindow().periods),
+      getPageHourRows(from.crs, to.crs, scoreWindow().periods),
       fineDelayEnabled(),
     ]);
     for (const b of BANDS) out[b] = assembleState(from, to, b, buildState(rows, b, fine));
@@ -462,32 +488,55 @@ export async function getStationRoutes(
     }
   } else if (dbConfigured()) {
     try {
-      await ensureSchema();
-      const { periods } = scoreWindow();
-      const fine = await fineDelayEnabled();
-      const byRoute = new Map<string, HourRow[]>();
-      for (const row of await getStationHourRows(station.crs, periods, BAND_HOURS[band])) {
-        const key = `${row.from}>${row.to}`;
-        if (!byRoute.has(key)) byRoute.set(key, []);
-        byRoute.get(key)!.push(row);
-      }
-      for (const [key, rows] of byRoute) {
-        const [from, to] = key.split(">");
-        const pair = resolveStations(from, to);
-        if (!pair) continue;
-        outcomes.push(assembleState(pair.from, pair.to, band, buildState(rows, band, fine)));
-      }
+      return await readStationRoutes(
+        station.crs,
+        band,
+        scoreWindow().periods,
+        await fineDelayEnabled()
+      );
     } catch {
       // Same as a route page: a transient DB failure shows as "nothing stored".
     }
   }
+  return splitByDirection(station.crs, outcomes);
+}
 
+/** The scored result is cached rather than its rows, which run to thousands at
+ * a London terminal. A route someone looks up shows here within hours. */
+const readStationRoutes = cachedRead(
+  "station-routes-v1",
+  async (
+    crs: string,
+    band: TimeBand,
+    periods: string[],
+    fine: boolean
+  ): Promise<StationRoutes> => {
+    await ensureSchema();
+    const byRoute = new Map<string, HourRow[]>();
+    for (const row of await getStationHourRows(crs, periods, BAND_HOURS[band])) {
+      const key = `${row.from}>${row.to}`;
+      if (!byRoute.has(key)) byRoute.set(key, []);
+      byRoute.get(key)!.push(row);
+    }
+    const outcomes: Outcome[] = [];
+    for (const [key, rows] of byRoute) {
+      const [from, to] = key.split(">");
+      const pair = resolveStations(from, to);
+      if (!pair) continue;
+      outcomes.push(assembleState(pair.from, pair.to, band, buildState(rows, band, fine)));
+    }
+    return splitByDirection(crs, outcomes);
+  }
+);
+
+/** The routes with a score, best first, out of and into a station. */
+function splitByDirection(crs: string, outcomes: Outcome[]): StationRoutes {
   const scored = outcomes
     .filter((o): o is RouteScoreResult => o !== null && o.noService === false)
     .sort((a, b) => b.score - a.score || a.to.name.localeCompare(b.to.name));
   return {
-    departures: scored.filter((r) => r.from.crs === station.crs),
-    arrivals: scored.filter((r) => r.to.crs === station.crs),
+    departures: scored.filter((r) => r.from.crs === crs),
+    arrivals: scored.filter((r) => r.to.crs === crs),
   };
 }
 

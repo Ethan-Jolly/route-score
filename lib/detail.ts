@@ -14,11 +14,12 @@
  */
 
 import { BAND_HOURS, STORED_HOURS, latenessBuckets } from "./score";
-import { dbConfigured, ensureSchema, getHourRows, getServiceRows, type HourRow } from "./db";
+import { cachedRead } from "./cachedRead";
+import { dbConfigured, ensureSchema, getServiceRows, type HourRow } from "./db";
 import { hspConfigured, tocNamesFor } from "./hsp";
 import { demoMonthlyMetrics } from "./demo";
 import { weekdaysBetween } from "./periods";
-import { fineCounts, scoreWindow } from "./provider";
+import { fineCounts, getPageHourRows, hoursComplete, scoreWindow } from "./provider";
 import type { TimeBand } from "./types";
 
 export interface HourStat {
@@ -85,15 +86,13 @@ export async function getRouteDetail(
   if (!hspConfigured()) return demoDetail(from, to, band);
   if (!dbConfigured()) return null;
   try {
-    await ensureSchema();
     const { periods } = scoreWindow();
-    const [hourRows, serviceRows] = await Promise.all([
-      getHourRows(from, to, periods),
-      getServiceRows(from, to, periods, BAND_HOURS[band]),
-    ]);
+    const hourRows = await getPageHourRows(from, to, periods);
+    // While a route is filling, its trains are read fresh along with its hours.
+    const readServices = hoursComplete(hourRows) ? cachedServiceStats : freshServiceStats;
     return {
       hours: hourStats(hourRows),
-      ...serviceStats(serviceRows),
+      ...(await readServices(from, to, periods, band)),
       bandHoursWithTrains: BAND_HOURS[band].filter((h) =>
         hourRows.some((r) => r.hour === h && r.trains > 0)
       ),
@@ -105,6 +104,12 @@ export async function getRouteDetail(
     return null;
   }
 }
+
+async function freshServiceStats(from: string, to: string, periods: string[], band: TimeBand) {
+  await ensureSchema();
+  return serviceStats(await getServiceRows(from, to, periods, BAND_HOURS[band]));
+}
+const cachedServiceStats = cachedRead("service-stats-v1", freshServiceStats);
 
 function hourStats(rows: HourRow[]): HourStat[] {
   const out: HourStat[] = [];

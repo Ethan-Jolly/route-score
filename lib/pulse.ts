@@ -10,6 +10,7 @@
  */
 
 import { BAND_HOURS } from "./score";
+import { cachedRead } from "./cachedRead";
 import { dbConfigured, ensureSchema, getDaySpans, getNetworkDaySpans, type DaySpan } from "./db";
 import { hspConfigured } from "./hsp";
 import { weekdaysBetween } from "./periods";
@@ -85,6 +86,22 @@ export function summarisePulse(spans: DaySpan[], typical?: number): Pulse | null
 
 const since = () => new Date(Date.now() - LOOKBACK_DAYS * 86_400_000).toISOString().slice(0, 10);
 
+const readDaySpans = cachedRead(
+  "day-spans-v1",
+  async (from: string, to: string, band: TimeBand, sinceDay: string) => {
+    await ensureSchema();
+    return getDaySpans(from, to, BAND_HOURS[band], sinceDay);
+  }
+);
+
+const readNetworkDaySpans = cachedRead(
+  "network-day-spans-v1",
+  async (band: TimeBand, sinceDay: string) => {
+    await ensureSchema();
+    return getNetworkDaySpans(BAND_HOURS[band], sinceDay);
+  }
+);
+
 /** A route's latest day against its usual (its 12-month on-time %). */
 export async function getRoutePulse(
   from: string,
@@ -94,8 +111,7 @@ export async function getRoutePulse(
 ): Promise<Pulse | null> {
   if (!hspConfigured() || !dbConfigured()) return null;
   try {
-    await ensureSchema();
-    const pulse = summarisePulse(await getDaySpans(from, to, BAND_HOURS[band], since()), typicalPct);
+    const pulse = summarisePulse(await readDaySpans(from, to, band, since()), typicalPct);
     // Older than a week isn't "latest" any more: the route has stopped being refreshed.
     if (!pulse || Date.now() - Date.parse(pulse.toDate) > 7 * 86_400_000) return null;
     return pulse;
@@ -108,8 +124,7 @@ export async function getRoutePulse(
 export async function getNetworkPulse(band: TimeBand): Promise<Pulse | null> {
   if (!hspConfigured() || !dbConfigured()) return null;
   try {
-    await ensureSchema();
-    const spans = (await getNetworkDaySpans(BAND_HOURS[band], since())).filter(
+    const spans = (await readNetworkDaySpans(band, since())).filter(
       (s) => weekdaysBetween(s.fromDate, s.toDate) === 1
     );
     const pulse = summarisePulse(spans);
