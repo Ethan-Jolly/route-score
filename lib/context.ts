@@ -14,8 +14,7 @@
  */
 
 import { unstable_cache } from "next/cache";
-import { neon } from "@neondatabase/serverless";
-import { dbConfigured } from "./db";
+import { dbConfigured, getMonthDeviations } from "./db";
 import { hspConfigured, tocNamesFor } from "./hsp";
 import { scoreWindow } from "./provider";
 import { currentMonth } from "./periods";
@@ -40,61 +39,22 @@ const MIN_MONTHS = 8;
 /** An operator needs this many of its own routes for a month to say anything. */
 const MIN_OPERATOR_ROUTES = 4;
 
-const median = (xs: number[]) => {
-  const s = [...xs].sort((a, b) => a - b);
-  return s.length ? s[Math.floor(s.length / 2)] : 0;
-};
-
 async function computeContext(): Promise<NetworkContext | null> {
   if (!hspConfigured() || !dbConfigured()) return null;
-  const sql = neon(process.env.DATABASE_URL!);
-  const { periods } = scoreWindow();
-  const rows = (await sql`
-    SELECT from_crs || '>' || to_crs AS route, period,
-      CASE WHEN hour < 9 THEN 'am-peak' WHEN hour >= 16 THEN 'pm-peak' ELSE 'off-peak' END AS band,
-      SUM(trains)::int AS trains, SUM(within5)::int AS within5,
-      STRING_AGG(DISTINCT NULLIF(toc_codes, ''), ',') AS tocs
-    FROM hourly_metrics
-    WHERE period = ANY(${periods}) AND hour BETWEEN 6 AND 18
-    GROUP BY 1, 2, 3
-  `) as { route: string; period: string; band: TimeBand; trains: number; within5: number; tocs: string | null }[];
-
+  const rows = await getMonthDeviations(scoreWindow().periods, MIN_TRAINS, MIN_MONTHS);
   const out = { "am-peak": {}, "pm-peak": {}, "off-peak": {} } as NetworkContext;
-  for (const band of Object.keys(out) as TimeBand[]) {
-    const byRoute = new Map<string, typeof rows>();
-    for (const r of rows) {
-      if (r.band !== band || r.trains < MIN_TRAINS) continue;
-      byRoute.set(r.route, [...(byRoute.get(r.route) ?? []), r]);
-    }
-    const devs = new Map<string, { d: number; op: string | null }[]>();
-    for (const months of byRoute.values()) {
-      if (months.length < MIN_MONTHS) continue;
-      const mean =
-        (100 * months.reduce((s, m) => s + m.within5, 0)) /
-        months.reduce((s, m) => s + m.trains, 0);
-      const codes = new Set(months.flatMap((m) => (m.tocs ?? "").split(",").filter(Boolean)));
-      const op = codes.size === 1 ? (tocNamesFor([...codes])[0] ?? null) : null;
-      for (const m of months) {
-        const list = devs.get(m.period) ?? [];
-        list.push({ d: (100 * m.within5) / m.trains - mean, op });
-        devs.set(m.period, list);
-      }
-    }
-    for (const [period, list] of devs) {
-      const byOp = new Map<string, number[]>();
-      for (const x of list) if (x.op) byOp.set(x.op, [...(byOp.get(x.op) ?? []), x.d]);
-      const operators: MonthContext["operators"] = {};
-      for (const [op, ds] of byOp) {
-        if (ds.length >= MIN_OPERATOR_ROUTES) {
-          operators[op] = { median: round1(median(ds)), routes: ds.length };
-        }
-      }
-      out[band][period] = {
-        networkMedian: round1(median(list.map((x) => x.d))),
-        networkShareDown: Math.round((100 * list.filter((x) => x.d <= -5).length) / list.length),
-        operators,
-      };
-    }
+  for (const r of rows) {
+    if (r.toc !== null) continue;
+    out[r.band][r.period] = {
+      networkMedian: round1(r.median),
+      networkShareDown: Math.round((100 * r.down) / r.routes),
+      operators: {},
+    };
+  }
+  for (const r of rows) {
+    if (r.toc === null || r.routes < MIN_OPERATOR_ROUTES) continue;
+    const [name] = tocNamesFor([r.toc]);
+    if (name) out[r.band][r.period].operators[name] = { median: round1(r.median), routes: r.routes };
   }
   return out;
 }
