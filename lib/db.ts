@@ -30,8 +30,8 @@ function db(): NeonQueryFunction<false, false> {
 }
 
 /** Retry transient network failures (Neon is reached over HTTP, so a flaky
- * connection surfaces as "fetch failed"/connect-timeout rather than a SQL
- * error). Real SQL errors are not retried. */
+ * connection surfaces as "fetch failed"/connect-timeout, or "terminated" when a response
+ * is cut off, rather than a SQL error). Real SQL errors are not retried. */
 async function withRetry<T>(fn: () => Promise<T>, tries = 3): Promise<T> {
   let lastErr: unknown;
   for (let i = 0; i < tries; i++) {
@@ -40,7 +40,7 @@ async function withRetry<T>(fn: () => Promise<T>, tries = 3): Promise<T> {
     } catch (e) {
       lastErr = e;
       const msg = String((e as Error)?.message ?? e);
-      const transient = /fetch failed|timeout|ECONN|socket|network/i.test(msg);
+      const transient = /fetch failed|terminated|timeout|ECONN|socket|network/i.test(msg);
       if (!transient || i === tries - 1) throw e;
       await new Promise((r) => setTimeout(r, 400 * (i + 1)));
     }
@@ -983,6 +983,78 @@ export async function getSitemapRoutes(periods: string[]): Promise<SitemapRoute[
     offPeak: r.off,
     trains: Number(r.trains),
   }));
+}
+
+// ---- Network context ------------------------------------------------------------
+
+/** How far routes were from their own average in one band and month. */
+export interface MonthDeviation {
+  band: TimeBand;
+  period: string;
+  /** Operator code, or null for the whole network. */
+  toc: string | null;
+  /** Median deviation, in on-time percentage points. */
+  median: number;
+  routes: number;
+  /** How many of the routes were 5+ points below their own average. */
+  down: number;
+}
+
+/**
+ * Each route-band-month's on-time % against that route-band's own average,
+ * summarised per month for the network and for each operator (counting only
+ * routes one operator has to itself). Worked out in the database: the rows
+ * behind it run to megabytes, and reading them in the background after a page
+ * had been sent kept getting cut off.
+ */
+export async function getMonthDeviations(
+  periods: string[],
+  minTrains: number,
+  minMonths: number
+): Promise<MonthDeviation[]> {
+  const sql = db();
+  const rows = (await withRetry(
+    () => sql`
+      WITH months AS (
+        SELECT from_crs, to_crs, period,
+               CASE WHEN hour < 9 THEN 'am-peak' WHEN hour >= 16 THEN 'pm-peak' ELSE 'off-peak' END AS band,
+               SUM(trains)::float8 AS trains, SUM(within5)::float8 AS within5,
+               STRING_AGG(DISTINCT NULLIF(toc_codes, ''), ',') AS tocs
+        FROM hourly_metrics
+        WHERE period = ANY(${periods}) AND hour BETWEEN 6 AND 18
+        GROUP BY 1, 2, 3, 4
+        HAVING SUM(trains) >= ${minTrains}
+      ), routes AS (
+        SELECT from_crs, to_crs, band,
+               100 * SUM(within5) / SUM(trains) AS mean,
+               (SELECT CASE WHEN COUNT(DISTINCT c) = 1 THEN MIN(c) END
+                FROM UNNEST(STRING_TO_ARRAY(STRING_AGG(tocs, ','), ',')) AS c
+                WHERE c <> '') AS toc
+        FROM months
+        GROUP BY 1, 2, 3
+        HAVING COUNT(*) >= ${minMonths}
+      ), devs AS (
+        SELECT m.band, m.period, r.toc, 100 * m.within5 / m.trains - r.mean AS d
+        FROM months m JOIN routes r USING (from_crs, to_crs, band)
+      )
+      SELECT band, period, toc, GROUPING(toc) = 1 AS network,
+             (ARRAY_AGG(d ORDER BY d))[COUNT(*) / 2 + 1] AS median,
+             COUNT(*)::int AS routes,
+             (COUNT(*) FILTER (WHERE d <= -5))::int AS down
+      FROM devs
+      GROUP BY GROUPING SETS ((band, period), (band, period, toc))
+    `
+  )) as Record<string, unknown>[];
+  return rows
+    .filter((r) => r.network || r.toc !== null)
+    .map((r) => ({
+      band: r.band as TimeBand,
+      period: r.period as string,
+      toc: r.toc as string | null,
+      median: Number(r.median),
+      routes: Number(r.routes),
+      down: Number(r.down),
+    }));
 }
 
 // ---- Related routes -------------------------------------------------------------
